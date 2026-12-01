@@ -11,6 +11,11 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    public function isActiveBorrower(): bool
+    {
+        return $this->is_active && in_array($this->role, ['mahasiswa', 'lecturer'], true);
+    }
+
     /**
      * Nama primary key sesuai tabel database
      */

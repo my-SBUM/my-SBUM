@@ -103,6 +103,21 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
 
               // Grid Statistik Card
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.pushNamed(context, AppRoutes.pengajuanRuangTahap1),
+                    icon: const Icon(Icons.meeting_room_outlined),
+                    label: const Text('Pinjam ruangan'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.pushNamed(context, AppRoutes.pengajuanAlatTahap1),
+                    icon: const Icon(Icons.devices_outlined),
+                    label: const Text('Pinjam alat'),
+                  ),
+                ],
+              ),
               Row(
                 children: [
                   Expanded(

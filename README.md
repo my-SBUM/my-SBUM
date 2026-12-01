@@ -7,10 +7,16 @@ pengembangan backend/web.
 ## Status aplikasi saat ini
 
 - **Login mobile:** Flutter mengirim NIM/NIP atau email dan kata sandi ke API Laravel di `web/`.
-  Gunakan akun aktif dari database development. Token berlaku satu hari dan disimpan
+  Gunakan akun peminjam aktif (mahasiswa atau dosen) dari database development. Token berlaku satu hari dan disimpan
   di penyimpanan aman perangkat. Logout mencabut token sesi tersebut.
-- **Fitur mobile lainnya:** pendaftaran, perubahan kata sandi, dan pengajuan masih
-  menggunakan simulasi. Profil dan katalog masih menggunakan data contoh.
+- **Pengajuan mobile (F006):** dari beranda, pilih **Pinjam ruangan** atau **Pinjam alat**.
+  Form memuat fasilitas dari MySQL. Mahasiswa memilih dosen PJ dan dosen peminjam
+  mengajukan langsung ke PIC. Satu pengajuan memesan satu ruangan atau satu unit alat
+  pada satu tanggal (WIB). Pengajuan menunggu dan disetujui menahan slot waktu.
+  Surat permohonan PDF (maksimal 2 MB) tersimpan di disk privat Laravel pada
+  `peminjaman/{id_peminjaman}/surat.pdf`. Form menampilkan nomor pengajuan setelah tersimpan.
+- **Fitur mobile lainnya:** pendaftaran dan perubahan kata sandi masih menggunakan
+  simulasi. Profil, katalog di luar form, dan riwayat masih menampilkan data contoh.
 
 ---
 

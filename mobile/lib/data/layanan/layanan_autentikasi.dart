@@ -32,6 +32,14 @@ class AuthService {
 
   String get _key => 'mobile.session.${_endpoint('me').origin}';
 
+  Uri apiUrl(String path) => _endpoint(path);
+
+  Future<Map<String, String>> headersSesi() async {
+    final token = await _storage.read(key: _key);
+    if (token == null) throw const AuthException('Silakan masuk kembali.');
+    return {'Accept': 'application/json', 'Authorization': 'Bearer $token'};
+  }
+
   Future<http.Response> _send(
     String path, {
     String? token,

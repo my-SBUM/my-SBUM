@@ -53,4 +53,30 @@ class MobileAuthTest extends TestCase
         $this->postJson('/api/login', ['identifier' => '12345', 'password' => 'sandi-uji'])->assertUnauthorized();
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
+
+    public function test_staff_are_treated_as_unknown_users_and_cannot_restore_old_mobile_sessions(): void
+    {
+        $unknown = $this->postJson('/api/login', ['identifier' => '0', 'password' => 'sandi-uji'])
+            ->assertUnauthorized()->json();
+        $token = $this->postJson('/api/login', ['identifier' => '12345', 'password' => 'sandi-uji'])
+            ->assertOk()->json('token');
+
+        foreach (['admin', 'pic', 'kepala'] as $role) {
+            DB::table('users')->update(['role' => $role]);
+            $this->postJson('/api/login', ['identifier' => 'uji@example.test', 'password' => 'sandi-uji'])
+                ->assertUnauthorized()->assertExactJson($unknown);
+            Auth::forgetGuards();
+            $this->withToken($token)->getJson('/api/me')->assertUnauthorized();
+            $this->withToken($token)->postJson('/api/peminjaman', [])->assertForbidden();
+        }
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+    }
+
+    public function test_active_lecturer_can_login_as_borrower(): void
+    {
+        DB::table('users')->update(['role' => 'lecturer']);
+        $token = $this->postJson('/api/login', ['identifier' => '12345', 'password' => 'sandi-uji'])
+            ->assertOk()->json('token');
+        $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('role', 'lecturer');
+    }
 }

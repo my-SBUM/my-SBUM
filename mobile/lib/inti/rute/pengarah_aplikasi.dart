@@ -26,12 +26,7 @@ import 'package:my_sbum/fitur/profil/layar_profil.dart';
 import 'package:my_sbum/fitur/ruangan/layar_ruangan_lainnya.dart';
 import 'package:my_sbum/fitur/ruangan/layar_detail_ruangan.dart';
 import 'package:my_sbum/fitur/ruangan/layar_ruangan.dart';
-import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_peralatan_tahap_1.dart';
-import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_peralatan_tahap_2.dart';
-import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_peralatan_tahap_3.dart';
-import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_ruangan_tahap_1.dart';
-import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_ruangan_tahap_2.dart';
-import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_ruangan_tahap_3.dart';
+import 'package:my_sbum/fitur/pengajuan/form_peminjaman.dart';
 import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_berhasil.dart';
 import 'package:my_sbum/model/ruangan.dart';
 import 'package:my_sbum/model/peralatan.dart';
@@ -64,21 +59,20 @@ class AppRouter {
             : null,
       ),
       AppRoutes.peralatanLainnya => const PeralatanLainnyaScreen(),
-      AppRoutes.pengajuanRuangTahap1 => const DetailRuanganPeminjamanScreen(),
-      AppRoutes.pengajuanRuangTahap2 => IsiFoRuanganScreen(
-        initialDate: _argumentString(settings.arguments, 'tanggal'),
-        initialStartTime: _argumentString(settings.arguments, 'jamMulai'),
-        initialEndTime: _argumentString(settings.arguments, 'jamSelesai'),
+      AppRoutes.pengajuanRuangTahap1 ||
+      AppRoutes.pengajuanRuangTahap2 ||
+      AppRoutes.pengajuanRuangTahap3 => FormPeminjaman(
+        jenis: 'ruangan',
+        pilihanAwal: _namaRuangan(settings.arguments),
       ),
-      AppRoutes.pengajuanRuangTahap3 => const KonfirmasiPengajuanScreen(),
-      AppRoutes.pengajuanAlatTahap1 => const DetailPeralatanCekJadwalScreen(),
-      AppRoutes.pengajuanAlatTahap2 => IsiFoPeralatanScreen(
-        initialDate: _argumentString(settings.arguments, 'tanggal'),
-        initialStartTime: _argumentString(settings.arguments, 'jamMulai'),
-        initialEndTime: _argumentString(settings.arguments, 'jamSelesai'),
+      AppRoutes.pengajuanAlatTahap1 ||
+      AppRoutes.pengajuanAlatTahap2 ||
+      AppRoutes.pengajuanAlatTahap3 => FormPeminjaman(
+        jenis: 'alat',
+        pilihanAwal: settings.arguments is Peralatan
+            ? (settings.arguments as Peralatan).kode
+            : null,
       ),
-      AppRoutes.pengajuanAlatTahap3 =>
-        const KonfirmasiPengajuanPeralatanScreen(),
       AppRoutes.pengajuanBerhasil => const RequestSuccessScreen(),
       AppRoutes.riwayat => const RiwayatScreen(),
       AppRoutes.riwayatMenunggu => MenungguScreen(
@@ -138,10 +132,8 @@ class AppRouter {
     );
   }
 
-  static String? _argumentString(Object? arguments, String key) {
-    if (arguments is Map && arguments[key] is String) {
-      return arguments[key] as String;
-    }
-    return null;
+  static String? _namaRuangan(Object? arguments) {
+    final ruangan = arguments is Map ? arguments['ruangan'] : null;
+    return ruangan is Ruangan ? ruangan.nama : null;
   }
 }

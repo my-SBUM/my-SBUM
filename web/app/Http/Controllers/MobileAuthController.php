@@ -20,7 +20,7 @@ class MobileAuthController extends Controller
         $field = ctype_digit($data['identifier']) ? 'id_number' : 'email';
         $user = User::where($field, $data['identifier'])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password) || ! $user->is_active) {
+        if (! $user || ! Hash::check($data['password'], $user->password) || ! $user->isActiveBorrower()) {
             return response()->json(['message' => 'Identitas atau kata sandi salah, atau akun tidak aktif.'], 401);
         }
 
@@ -31,7 +31,7 @@ class MobileAuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        abort_unless($request->user()->is_active, 401);
+        abort_unless($request->user()->isActiveBorrower(), 401);
 
         return response()->json($request->user()->only('id_number', 'name', 'role'));
     }

@@ -118,11 +118,10 @@ class RequestSuccessScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        'Pengajuan anda sedang diproses. Kami akan '
-                        'memberi tahu anda setelah ada keputusan.',
+                      Text(
+                        'Nomor pengajuan #${ModalRoute.of(context)?.settings.arguments}',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
                           height: 1.5,
                           color: _muted,
@@ -160,38 +159,6 @@ class RequestSuccessScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 28),
-
-                      // Tombol utama
-                      Container(
-                        width: double.infinity,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF64D587), _greenDark],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          borderRadius: BorderRadius.circular(26),
-                        ),
-                        child: ElevatedButton.icon(
-                          onPressed: () => _keHome(context, 3),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            foregroundColor: Colors.white,
-                            shape: const StadiumBorder(),
-                          ),
-                          icon: const Icon(Icons.history_rounded, size: 20),
-                          label: const Text(
-                            'Lihat Riwayat',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
 
                       // Tombol sekunder
                       SizedBox(
