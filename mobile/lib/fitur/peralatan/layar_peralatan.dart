@@ -6,6 +6,7 @@ import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_peralatan.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_peralatan_api.dart';
 import 'package:my_sbum/model/peralatan.dart';
 import 'package:my_sbum/komponen/bilah_atas_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
@@ -42,12 +43,42 @@ class _PeralatanScreenState extends State<PeralatanScreen> {
   // Sisanya dilihat lewat tombol "Lihat Peralatan Lainnya".
   static const int _maxTampil = 4;
 
-  final List<Peralatan> _semua = const PeralatanRepositoryImpl().getAll();
+  final _repository = const PeralatanRepositoryImpl();
+  List<Peralatan> _semua = [];
+  bool _memuat = true;
+  String? _error;
 
   final TextEditingController _searchCtrl = TextEditingController();
 
   _Filter _filter = _Filter.semua;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _muatPeralatan();
+  }
+
+  Future<void> _muatPeralatan() async {
+    setState(() {
+      _memuat = true;
+      _error = null;
+    });
+    try {
+      final peralatan = await _repository.getAll();
+      if (!mounted) return;
+      setState(() {
+        _semua = peralatan;
+        _memuat = false;
+      });
+    } on PeralatanCatalogException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _memuat = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -135,57 +166,61 @@ class _PeralatanScreenState extends State<PeralatanScreen> {
 
                 const SizedBox(height: 16),
 
-                _SearchField(
-                  controller: _searchCtrl,
-                  onChanged: (v) {
-                    setState(() {
-                      _query = v;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 14),
-
-                _FilterRow(
-                  selected: _filter,
-                  jumlahSemua: _semua.length,
-                  jumlahTersedia: jumlahTersedia,
-                  jumlahTidak: jumlahTidak,
-                  onSelect: (f) {
-                    setState(() {
-                      _filter = f;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 18),
-
-                if (tampil.isEmpty)
-                  const _EmptyState()
-                else
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: tampil.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          mainAxisExtent: 272,
-                        ),
-                    itemBuilder: (_, i) => _PeralatanCard(
-                      item: tampil[i],
-                      onPilih: () => _aksi(tampil[i], pilih: true),
-                      onJadwal: () => _aksi(tampil[i], pilih: false),
-                    ),
+                if (_memuat)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 64),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_error != null)
+                  _LoadError(message: _error!, onRetry: _muatPeralatan)
+                else ...[
+                  _SearchField(
+                    controller: _searchCtrl,
+                    onChanged: (v) {
+                      setState(() {
+                        _query = v;
+                      });
+                    },
                   ),
-
-                if (hasil.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  _ProgressInfo(tampil: tampil.length, total: hasil.length),
                   const SizedBox(height: 14),
-                  _LihatLainnya(onTap: _bukaHalamanLainnya),
+                  _FilterRow(
+                    selected: _filter,
+                    jumlahSemua: _semua.length,
+                    jumlahTersedia: jumlahTersedia,
+                    jumlahTidak: jumlahTidak,
+                    onSelect: (f) {
+                      setState(() {
+                        _filter = f;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  if (tampil.isEmpty)
+                    const _EmptyState()
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: tampil.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                            mainAxisExtent: 272,
+                          ),
+                      itemBuilder: (_, i) => _PeralatanCard(
+                        item: tampil[i],
+                        onPilih: () => _aksi(tampil[i], pilih: true),
+                        onJadwal: () => _aksi(tampil[i], pilih: false),
+                      ),
+                    ),
+                  if (_semua.length > _maxTampil && hasil.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    _ProgressInfo(tampil: tampil.length, total: hasil.length),
+                    const SizedBox(height: 14),
+                    _LihatLainnya(onTap: _bukaHalamanLainnya),
+                  ],
                 ],
               ],
             ),
@@ -461,7 +496,9 @@ class _PeralatanCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Stok: ${item.stok} Unit',
+                  item.stokDiketahui
+                      ? 'Stok: ${item.stok} Unit'
+                      : 'Status: ${item.statusLabel}',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -732,6 +769,37 @@ class _EmptyState extends StatelessWidget {
           Text(
             'Peralatan tidak ditemukan',
             style: TextStyle(color: _C.muted, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 12),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 42, color: _C.muted),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _C.muted),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Muat ulang'),
           ),
         ],
       ),

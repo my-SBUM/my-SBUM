@@ -15,4 +15,64 @@ class UserProfile {
   final String phone;
   final String email;
   final String avatarUrl;
+
+  static const String _serverOrigin = 'http://127.0.0.1:8000';
+
+  static String _normalizeAvatar(String? raw) {
+    final value = (raw ?? '').trim();
+    if (value.isEmpty) return '';
+
+    if (value.startsWith('data:image/') || value.startsWith('assets/')) {
+      return value;
+    }
+
+    // Jika URL penuh dari Laravel (misal: http://localhost:8000/storage/profile-photos/abc.jpg)
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      final uri = Uri.tryParse(value);
+      if (uri != null && uri.path.startsWith('/storage/')) {
+        return '$_serverOrigin/api${uri.path}';
+      }
+      return value;
+    }
+
+    // Jika diawali '/' (misal: /storage/profile-photos/abc.jpg)
+    if (value.startsWith('/')) {
+      final apiPath = value.startsWith('/storage/') ? '/api$value' : value;
+      return '$_serverOrigin$apiPath';
+    }
+
+    // Jika path relatif storage (misal: profile-photos/abc.jpg atau storage/profile-photos/abc.jpg)
+    if (value.contains('/') && value.length < 300) {
+      final cleanPath = value.startsWith('storage/') ? value : 'storage/$value';
+      return '$_serverOrigin/api/$cleanPath';
+    }
+
+    // Jika string Base64 mentah dari database (tanpa header data:image/...)
+    return 'data:image/jpeg;base64,$value';
+  }
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    final role = json['role'];
+    final phone = json['phone_number'];
+    final email = json['email'];
+    final avatar = json['profile_picture'];
+    if (name is! String ||
+        role is! String ||
+        phone is! String ||
+        email is! String) {
+      throw const FormatException('Data profil dari server tidak lengkap.');
+    }
+    if (avatar != null && avatar is! String) {
+      throw const FormatException('Foto profil dari server tidak valid.');
+    }
+
+    return UserProfile(
+      name: name,
+      role: role,
+      phone: phone,
+      email: email,
+      avatarUrl: _normalizeAvatar(avatar as String?),
+    );
+  }
 }

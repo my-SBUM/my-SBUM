@@ -15,12 +15,18 @@ Aplikasi Flutter untuk peminjaman ruangan dan peralatan SBUM.
 - `lib/data/layanan/`: layanan login Laravel dan layanan simulasi untuk fitur lain.
 - `lib/data/model/`: model data transport yang tidak bergantung pada widget UI.
 
-Fixture katalog, riwayat, notifikasi, profil, lookup formulir, dan data fallback
-detail berada di `lib/data`, bukan di halaman yang menampilkannya. Nilai yang
-merupakan copy UI atau placeholder formulir tetap berada pada widget. Repository
-saat ini memakai datasource lokal; saat backend tersedia, tambahkan
-datasource/repository yang memetakan baris SQL ke entity fitur. Entity dan
-kontrak repository tetap berada di `lib/fitur/<fitur>/domain/`.
+Katalog ruangan dimuat dari API Laravel (`GET /api/rooms`), termasuk status,
+fasilitas, lokasi, dan foto yang tersimpan di database. Profil dimuat dan
+diperbarui melalui API Laravel; foto profil disimpan di penyimpanan publik,
+sedangkan perubahan kata sandi diverifikasi dan disimpan sebagai hash. Data
+riwayat, notifikasi, lookup formulir, dan fallback detail lainnya masih berupa
+fixture di `lib/data`, bukan di halaman yang menampilkannya. Nilai yang
+merupakan copy UI atau placeholder formulir tetap berada pada widget. Entity
+dan kontrak repository tetap berada di `lib/fitur/<fitur>/domain/`.
+
+Endpoint profil (`GET /api/me`, `PATCH /api/profile`,
+`POST /api/profile/picture`, dan `POST /api/profile/password`) memerlukan token
+Bearer dari proses login mobile.
 
 ## Menjalankan aplikasi
 

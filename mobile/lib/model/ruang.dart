@@ -10,6 +10,7 @@ class Room {
   final List<String> facilities;
   final String imageUrl;
   final bool available;
+  final bool inMaintenance;
 
   const Room({
     required this.name,
@@ -20,6 +21,7 @@ class Room {
     required this.facilities,
     required this.imageUrl,
     required this.available,
+    this.inMaintenance = false,
   });
 }
 

@@ -8,6 +8,7 @@ import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_ruangan.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_ruangan_api.dart';
 import 'package:my_sbum/model/ruangan.dart';
 
 /// Keterangan kelas: RuanganLainnyaScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
@@ -33,8 +34,39 @@ class _RuanganLainnyaScreenState extends State<RuanganLainnyaScreen> {
   static const List<String> _sortOptions = ['Terdekat', 'Kapasitas', 'Nama'];
 
   final _repository = const RuanganRepositoryImpl();
-  late final List<Ruangan> _rooms = _repository.getAdditional();
-  late final List<String> _buildings = _repository.getBuildings();
+  List<Ruangan> _rooms = [];
+  List<String> _buildings = const ['Semua Gedung'];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRooms();
+  }
+
+  Future<void> _loadRooms() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rooms = await _repository.getAdditional();
+      if (!mounted) return;
+      setState(() {
+        _rooms = rooms;
+        _buildings = _repository.getBuildings(rooms);
+        _selectedBuildingIndex = 0;
+        _loading = false;
+      });
+    } on RuanganCatalogException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    }
+  }
 
   // Hasil setelah filter gedung, pencarian, dan urutan
   List<Ruangan> get _filtered {
@@ -44,7 +76,9 @@ class _RuanganLainnyaScreenState extends State<RuanganLainnyaScreen> {
     final list = _rooms.where((room) {
       final matchBuilding =
           _selectedBuildingIndex == 0 ||
-          room.lokasi.toLowerCase().contains(selectedBuilding.toLowerCase());
+          (room.gedung ?? room.lokasi).toLowerCase().contains(
+            selectedBuilding.toLowerCase(),
+          );
       final searchableText = [
         room.nama,
         room.lokasi,
@@ -82,311 +116,354 @@ class _RuanganLainnyaScreenState extends State<RuanganLainnyaScreen> {
               children: [
                 const AppPageHeader(title: 'Ruangan'),
                 Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // --- SEARCH BAR ---
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x05000000),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: TextField(
-                            onChanged: (v) => setState(() => _query = v),
-                            decoration: const InputDecoration(
-                              icon: Icon(Icons.search, color: textGrey),
-                              hintText: 'Cari ruangan atau gedung...',
-                              hintStyle: TextStyle(
-                                color: textGrey,
-                                fontSize: 14,
-                              ),
-                              border: InputBorder.none,
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                  onPressed: _loadRooms,
+                                  child: const Text('Coba lagi'),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // --- FILTER GEDUNG CHIPS ---
-                        SizedBox(
-                          height: 38,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _buildings.length,
-                            itemBuilder: (context, index) {
-                              final isSelected =
-                                  _selectedBuildingIndex == index;
-                              return GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    _selectedBuildingIndex = index;
-                                  });
-                                },
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 8),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? primaryGreen
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? primaryGreen
-                                          : const Color(0xFFE2E8F0),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    _buildings[index],
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : textDark,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
+                        )
+                      : _rooms.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'Belum ada data ruangan tambahan dari admin.',
+                              textAlign: TextAlign.center,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // --- SUB-HEADER: TOTAL RUANGAN & SORT/LAYOUT TOGGLE ---
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: RichText(
-                                overflow: TextOverflow.ellipsis,
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${items.length} ',
-                                      style: const TextStyle(
-                                        color: textDark,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const TextSpan(
-                                      text: 'ruangan ditemukan',
-                                      style: TextStyle(
-                                        color: textGrey,
-                                        fontSize: 13,
-                                      ),
+                        )
+                      : SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // --- SEARCH BAR ---
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(24),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x05000000),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 2),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                // Dropdown Urutkan
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
-                                    ),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: _selectedSort,
-                                      isDense: true,
-                                      icon: const Icon(
-                                        Icons.keyboard_arrow_down,
-                                        size: 18,
-                                        color: textGrey,
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: textDark,
-                                      ),
-                                      onChanged: (String? newValue) {
-                                        if (newValue != null) {
-                                          setState(() {
-                                            _selectedSort = newValue;
-                                          });
-                                        }
-                                      },
-                                      items: _sortOptions
-                                          .map<DropdownMenuItem<String>>((
-                                            String value,
-                                          ) {
-                                            return DropdownMenuItem<String>(
-                                              value: value,
-                                              child: Text(value),
-                                            );
-                                          })
-                                          .toList(),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                // Toggle View Buttons (List / Grid)
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      IconButton(
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 32,
-                                          minHeight: 32,
-                                        ),
-                                        icon: Icon(
-                                          Icons.format_list_bulleted_rounded,
-                                          size: 18,
-                                          color: _isListView
-                                              ? primaryGreen
-                                              : textGrey,
-                                        ),
-                                        onPressed: () {
-                                          setState(() {
-                                            _isListView = true;
-                                          });
-                                        },
-                                      ),
-                                      IconButton(
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 32,
-                                          minHeight: 32,
-                                        ),
-                                        icon: Icon(
-                                          Icons.grid_view_rounded,
-                                          size: 18,
-                                          color: !_isListView
-                                              ? primaryGreen
-                                              : textGrey,
-                                        ),
-                                        onPressed: () {
-                                          setState(() {
-                                            _isListView = false;
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // --- DAFTAR RUANGAN (LIST / GRID) ---
-                        if (items.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 60),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.search_off,
-                                    size: 48,
-                                    color: textGrey,
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    'Ruangan tidak ditemukan',
-                                    style: TextStyle(
+                                child: TextField(
+                                  onChanged: (v) => setState(() => _query = v),
+                                  decoration: const InputDecoration(
+                                    icon: Icon(Icons.search, color: textGrey),
+                                    hintText: 'Cari ruangan atau gedung...',
+                                    hintStyle: TextStyle(
                                       color: textGrey,
                                       fontSize: 14,
                                     ),
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // --- FILTER GEDUNG CHIPS ---
+                              SizedBox(
+                                height: 38,
+                                child: ListView.builder(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: _buildings.length,
+                                  itemBuilder: (context, index) {
+                                    final isSelected =
+                                        _selectedBuildingIndex == index;
+                                    return GestureDetector(
+                                      onTap: () {
+                                        setState(() {
+                                          _selectedBuildingIndex = index;
+                                        });
+                                      },
+                                      child: Container(
+                                        margin: const EdgeInsets.only(right: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? primaryGreen
+                                              : Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? primaryGreen
+                                                : const Color(0xFFE2E8F0),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          _buildings[index],
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                            color: isSelected
+                                                ? Colors.white
+                                                : textDark,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // --- SUB-HEADER: TOTAL RUANGAN & SORT/LAYOUT TOGGLE ---
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: RichText(
+                                      overflow: TextOverflow.ellipsis,
+                                      text: TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: '${items.length} ',
+                                            style: const TextStyle(
+                                              color: textDark,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const TextSpan(
+                                            text: 'ruangan ditemukan',
+                                            style: TextStyle(
+                                              color: textGrey,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      // Dropdown Urutkan
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFE2E8F0),
+                                          ),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: DropdownButton<String>(
+                                            value: _selectedSort,
+                                            isDense: true,
+                                            icon: const Icon(
+                                              Icons.keyboard_arrow_down,
+                                              size: 18,
+                                              color: textGrey,
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: textDark,
+                                            ),
+                                            onChanged: (String? newValue) {
+                                              if (newValue != null) {
+                                                setState(() {
+                                                  _selectedSort = newValue;
+                                                });
+                                              }
+                                            },
+                                            items: _sortOptions
+                                                .map<DropdownMenuItem<String>>((
+                                                  String value,
+                                                ) {
+                                                  return DropdownMenuItem<
+                                                    String
+                                                  >(
+                                                    value: value,
+                                                    child: Text(value),
+                                                  );
+                                                })
+                                                .toList(),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // Toggle View Buttons (List / Grid)
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFE2E8F0),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            IconButton(
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              icon: Icon(
+                                                Icons
+                                                    .format_list_bulleted_rounded,
+                                                size: 18,
+                                                color: _isListView
+                                                    ? primaryGreen
+                                                    : textGrey,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _isListView = true;
+                                                });
+                                              },
+                                            ),
+                                            IconButton(
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              icon: Icon(
+                                                Icons.grid_view_rounded,
+                                                size: 18,
+                                                color: !_isListView
+                                                    ? primaryGreen
+                                                    : textGrey,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _isListView = false;
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ),
-                          )
-                        else if (_isListView)
-                          ListView.builder(
-                            physics: const NeverScrollableScrollPhysics(),
-                            shrinkWrap: true,
-                            itemCount: items.length,
-                            itemBuilder: (context, index) =>
-                                _buildHorizontalRoomCard(items[index]),
-                          )
-                        else
-                          GridView.builder(
-                            physics: const NeverScrollableScrollPhysics(),
-                            shrinkWrap: true,
-                            itemCount: items.length,
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  mainAxisSpacing: 12,
-                                  crossAxisSpacing: 12,
-                                  mainAxisExtent: 268,
-                                ),
-                            itemBuilder: (context, index) =>
-                                _buildGridRoomCard(items[index]),
-                          ),
-                        const SizedBox(height: 20),
+                              const SizedBox(height: 16),
 
-                        // --- FOOTER PROGRESS BAR ---
-                        if (items.isNotEmpty)
-                          Center(
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Menampilkan ${items.length} dari ${_rooms.length} ruangan',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: textGrey,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: SizedBox(
-                                    width: 160,
-                                    child: LinearProgressIndicator(
-                                      value: items.length / _rooms.length,
-                                      minHeight: 4,
-                                      backgroundColor: const Color(0xFFE2E8F0),
-                                      valueColor:
-                                          const AlwaysStoppedAnimation<Color>(
-                                            primaryGreen,
+                              // --- DAFTAR RUANGAN (LIST / GRID) ---
+                              if (items.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 60),
+                                  child: Center(
+                                    child: Column(
+                                      children: [
+                                        Icon(
+                                          Icons.search_off,
+                                          size: 48,
+                                          color: textGrey,
+                                        ),
+                                        SizedBox(height: 8),
+                                        Text(
+                                          'Ruangan tidak ditemukan',
+                                          style: TextStyle(
+                                            color: textGrey,
+                                            fontSize: 14,
                                           ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                )
+                              else if (_isListView)
+                                ListView.builder(
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  itemCount: items.length,
+                                  itemBuilder: (context, index) =>
+                                      _buildHorizontalRoomCard(items[index]),
+                                )
+                              else
+                                GridView.builder(
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  itemCount: items.length,
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        mainAxisSpacing: 12,
+                                        crossAxisSpacing: 12,
+                                        mainAxisExtent: 268,
+                                      ),
+                                  itemBuilder: (context, index) =>
+                                      _buildGridRoomCard(items[index]),
                                 ),
-                                const SizedBox(height: 24),
-                              ],
-                            ),
+                              const SizedBox(height: 20),
+
+                              // --- FOOTER PROGRESS BAR ---
+                              if (items.isNotEmpty)
+                                Center(
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Menampilkan ${items.length} dari ${_rooms.length} ruangan',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: textGrey,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: SizedBox(
+                                          width: 160,
+                                          child: LinearProgressIndicator(
+                                            value: items.length / _rooms.length,
+                                            minHeight: 4,
+                                            backgroundColor: const Color(
+                                              0xFFE2E8F0,
+                                            ),
+                                            valueColor:
+                                                const AlwaysStoppedAnimation<
+                                                  Color
+                                                >(primaryGreen),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 24),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
-                  ),
+                        ),
                 ),
               ],
             ),
@@ -428,12 +505,16 @@ class _RuanganLainnyaScreenState extends State<RuanganLainnyaScreen> {
             decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
           ),
           const SizedBox(width: 4),
-          Text(
-            status,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: fg,
+          Flexible(
+            child: Text(
+              status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: fg,
+              ),
             ),
           ),
         ],
@@ -449,24 +530,32 @@ class _RuanganLainnyaScreenState extends State<RuanganLainnyaScreen> {
     double radius = 12,
   }) {
     final floor = room.lantai ?? '';
+    final image = room.gambar;
     return Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(radius),
-          child: AppImage(
-            room.gambar ?? '',
-            width: width,
-            height: height,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                width: width,
-                height: height,
-                color: Colors.grey.shade300,
-                child: const Icon(Icons.meeting_room, color: Colors.grey),
-              );
-            },
-          ),
+          child: image == null || image.isEmpty
+              ? Container(
+                  width: width,
+                  height: height,
+                  color: Colors.grey.shade300,
+                  child: const Icon(Icons.meeting_room, color: Colors.grey),
+                )
+              : AppImage(
+                  image,
+                  width: width,
+                  height: height,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: width,
+                      height: height,
+                      color: Colors.grey.shade300,
+                      child: const Icon(Icons.meeting_room, color: Colors.grey),
+                    );
+                  },
+                ),
         ),
         if (floor.isNotEmpty)
           Positioned(
@@ -665,10 +754,14 @@ class _RuanganLainnyaScreenState extends State<RuanganLainnyaScreen> {
                 'Kapasitas: ${room.kapasitas} orang',
               ),
               const Spacer(),
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _buildStatusBadge(room.statusLabel)),
-                  const SizedBox(width: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildStatusBadge(room.statusLabel),
+                  ),
+                  const SizedBox(height: 6),
                   _buildActionButton(room),
                 ],
               ),

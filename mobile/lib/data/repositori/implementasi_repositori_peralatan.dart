@@ -4,20 +4,33 @@
 import '../../model/peralatan.dart';
 import '../../model/alat.dart';
 import '../sumber_data/sumber_data_peralatan_lokal.dart';
+import '../sumber_data/sumber_data_peralatan_api.dart';
 
-/// Keterangan kelas: PeralatanRepositoryImpl adalah class akses data yang memisahkan kebutuhan UI dari penyimpanan lokal.
+/// Repository menggabungkan katalog dari API dengan data lokal untuk detail cadangan.
 class PeralatanRepositoryImpl {
   const PeralatanRepositoryImpl({
     this.dataSource = const LocalPeralatanDataSource(),
+    this.apiDataSource = const ApiPeralatanDataSource(),
   });
 
   final LocalPeralatanDataSource dataSource;
+  final ApiPeralatanDataSource apiDataSource;
 
-  List<Peralatan> getAll() => dataSource.getAll();
+  Future<List<Peralatan>> getAll() => apiDataSource.getAll();
 
-  List<Peralatan> getAdditional() => dataSource.getAdditional();
+  Future<List<Peralatan>> getAdditional() async =>
+      (await apiDataSource.getAll()).skip(4).toList(growable: false);
 
-  List<String> getCategories() => dataSource.getCategories();
+  List<String> getCategories(List<Peralatan> equipment) {
+    final categories =
+        equipment
+            .map((item) => item.kategori)
+            .where((category) => category.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    return ['Semua Kategori', ...categories];
+  }
 
   List<String> getSortOptions() => dataSource.getSortOptions();
 

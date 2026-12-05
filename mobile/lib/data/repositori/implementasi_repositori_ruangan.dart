@@ -1,23 +1,36 @@
-// Penjelasan edukatif: Implementasi repository yang menjadi perantara layar dengan sumber data lokal; operasi baca/tulis dipusatkan di sini.
-// Repository biasanya dipanggil layar, sedangkan sumber data lokal menyimpan sumber nilai simulasi.
+// Katalog ruangan dibaca dari API; data lokal hanya menyediakan fallback detail dan sesi.
 
 import '../../model/ruangan.dart';
 import '../../model/ruang.dart';
+import '../sumber_data/sumber_data_ruangan_api.dart';
 import '../sumber_data/sumber_data_ruangan_lokal.dart';
 
-/// Keterangan kelas: RuanganRepositoryImpl adalah class akses data yang memisahkan kebutuhan UI dari penyimpanan lokal.
+/// Repository menggabungkan katalog API dan data detail lokal yang masih disimulasikan.
 class RuanganRepositoryImpl {
   const RuanganRepositoryImpl({
     this.dataSource = const LocalRuanganDataSource(),
+    this.apiDataSource = const ApiRuanganDataSource(),
   });
 
   final LocalRuanganDataSource dataSource;
+  final ApiRuanganDataSource apiDataSource;
 
-  List<Ruangan> getAll() => dataSource.getAll();
+  Future<List<Ruangan>> getAll() => apiDataSource.getAll();
 
-  List<Ruangan> getAdditional() => dataSource.getAdditional();
+  Future<List<Ruangan>> getAdditional() async =>
+      (await apiDataSource.getAll()).skip(4).toList(growable: false);
 
-  List<String> getBuildings() => dataSource.getBuildings();
+  List<String> getBuildings(List<Ruangan> rooms) {
+    final buildings =
+        rooms
+            .map((room) => room.gedung)
+            .whereType<String>()
+            .where((building) => building.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    return ['Semua Gedung', ...buildings];
+  }
 
   Room getDefaultDetailRoom() => dataSource.getDefaultDetailRoom();
 

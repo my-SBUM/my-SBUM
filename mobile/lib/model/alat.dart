@@ -4,7 +4,7 @@
 class Equipment {
   final String name;
   final String code;
-  final int stock;
+  final int? stock;
   final String unit;
   final String location;
   final List<String> completeness;

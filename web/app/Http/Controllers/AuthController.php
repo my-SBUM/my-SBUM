@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -86,6 +87,7 @@ class AuthController extends Controller
 
         // 2. Deteksi apakah input berupa Email atau NIM/NIP (id_number)
         $fieldType = filter_var($request->login_id, FILTER_VALIDATE_EMAIL) ? 'email' : 'id_number';
+        $requestId = $request->header('X-Request-ID') ?? (string) Str::uuid();
 
         // 3. Coba Autentikasi
         $credentials = [
@@ -97,6 +99,22 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             $user = Auth::user();
+
+            // [AUDIT LOG] Catat Login Berhasil
+            DB::table('audit_logs')->insert([
+                'actor_id' => (string) $user->id_number,
+                'actor_type' => $user->role,
+                'event_type' => 'LOGIN_SUCCESS',
+                'action' => 'LOGIN',
+                'route' => $request->path(),
+                'method' => $request->method(),
+                'result' => 'SUCCESS',
+                'status_code' => 200,
+                'request_id' => $requestId,
+                'ip_address' => $request->ip(),
+                'details' => json_encode(['login_method' => $fieldType]),
+                'created_at' => now(),
+            ]);
 
             // Redirect otomatis sesuai dengan 4 role pengguna
             if ($user->role === 'lecturer' || $user->role === 'pj') {
@@ -113,10 +131,98 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
+        // [AUDIT LOG] Catat Login Gagal
+        $rawId = (string) $request->login_id;
+        $maskedId = strlen($rawId) > 4
+            ? substr($rawId, 0, 4) . str_repeat('*', strlen($rawId) - 4)
+            : '***';
+
+        DB::table('audit_logs')->insert([
+            'actor_id' => null,
+            'actor_type' => 'unknown_or_unverified',
+            'event_type' => 'LOGIN_FAILED',
+            'action' => 'LOGIN',
+            'route' => $request->path(),
+            'method' => $request->method(),
+            'result' => 'FAILURE',
+            'status_code' => 401,
+            'request_id' => $requestId,
+            'ip_address' => $request->ip(),
+            'details' => json_encode([
+                'login_method' => $fieldType,
+                'attempted_identifier' => $maskedId
+            ]),
+            'created_at' => now(),
+        ]);
+
         // Jika login gagal
         return back()->withErrors([
             'login_id' => 'NIM/NIP/Email atau password tidak ditemukan / salah.',
         ])->onlyInput('login_id');
+    }
+
+    /**
+     * Memproses perubahan role user/pegawai & mencatat audit ROLE_CHANGED
+     */
+    public function ubahRole(Request $request, $id_number)
+    {
+        $targetUser = DB::table('users')->where('id_number', $id_number)->first();
+        if (!$targetUser) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "User dengan NIM/NIP {$id_number} tidak ditemukan di tabel users.",
+            ], 404);
+        }
+
+        $oldRole = $targetUser->role;
+        $newRole = $request->input('role', $oldRole === 'admin' ? 'kepala' : 'admin');
+
+        DB::transaction(function () use ($request, $id_number, $oldRole, $newRole) {
+            // 1. Update role pada tabel users
+            DB::table('users')->where('id_number', $id_number)->update([
+                'role' => $newRole,
+                'updated_at' => now(),
+            ]);
+
+            // 2. Sinkronkan role jika terdaftar di tabel pegawai_sbums
+            if (DB::table('pegawai_sbums')->where('id_number', $id_number)->exists()) {
+                DB::table('pegawai_sbums')->where('id_number', $id_number)->update([
+                    'role' => $newRole === 'kepala' ? 'ketua' : 'admin',
+                    'updated_at' => now(),
+                ]);
+            }
+
+            // 3. [AUDIT LOG] Catat Perubahan Role (ROLE_CHANGED)
+            $actor = Auth::user();
+            DB::table('audit_logs')->insert([
+                'actor_id' => (string) $actor->id_number,
+                'actor_type' => $actor->role,
+                'event_type' => 'ROLE_CHANGED',
+                'action' => 'ASSIGN_ROLE',
+                'object_type' => 'pegawai_sbums',
+                'object_id' => (string) $id_number,
+                'route' => $request->path(),
+                'method' => $request->method(),
+                'result' => 'SUCCESS',
+                'status_code' => 200,
+                'request_id' => $request->header('X-Request-ID') ?? (string) Str::uuid(),
+                'ip_address' => $request->ip(),
+                'details' => json_encode([
+                    'old_role' => $oldRole,
+                    'new_role' => $newRole,
+                ]),
+                'created_at' => now(),
+            ]);
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Role user {$id_number} berhasil diubah dari {$oldRole} menjadi {$newRole}.",
+            'actor_id' => Auth::user()->id_number,
+            'object_id' => $id_number,
+            'old_role' => $oldRole,
+            'new_role' => $newRole,
+        ]);
     }
 
     /**

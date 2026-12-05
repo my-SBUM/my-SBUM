@@ -59,6 +59,7 @@ class AppRoutes {
 
   // ---------------- PROFIL ----------------
   static const String profilSaya = '/profil/saya';
+  static const String ubahProfil = '/profil/ubah';
   static const String ubahPassword = '/profil/ubah-password';
 
   // ---------------- AKSI ----------------

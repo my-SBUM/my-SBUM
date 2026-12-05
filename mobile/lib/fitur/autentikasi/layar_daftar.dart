@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
-import 'package:my_sbum/data/layanan/layanan_aplikasi_simulasi.dart';
+import 'package:my_sbum/data/layanan/layanan_autentikasi.dart';
 import 'package:my_sbum/komponen/logo_aplikasi.dart';
 
 /// Keterangan kelas: RegisterScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
@@ -21,6 +21,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _identifierController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _loading = false;
@@ -32,6 +33,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _nameController.dispose();
     _identifierController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -41,11 +43,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await const MockAppService().register(
+      await const AuthService().register(
         name: _nameController.text.trim(),
         identifier: _identifierController.text.trim(),
         email: _emailController.text.trim(),
+        phoneNumber: _phoneController.text.trim(),
         password: _passwordController.text,
+        passwordConfirmation: _confirmController.text,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -117,6 +121,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _identifierController,
                 hintText: 'Nomor Induk Mahasiswa',
                 prefixIcon: Icons.badge_outlined,
+              ),
+
+              _buildFieldGroup(
+                label: 'Nomor HP',
+                controller: _phoneController,
+                hintText: '081234567890',
+                prefixIcon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                validator: (value) {
+                  if (value == null ||
+                      !RegExp(r'^[0-9]{8,15}$').hasMatch(value.trim())) {
+                    return 'Masukkan nomor HP 8-15 digit';
+                  }
+                  return null;
+                },
               ),
 
               _buildFieldGroup(

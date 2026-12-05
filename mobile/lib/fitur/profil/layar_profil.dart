@@ -2,6 +2,7 @@
 // Pemula dapat mengikuti alur dari build() ke callback interaksi, lalu melihat perubahan state atau perpindahan rute.
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
@@ -9,6 +10,7 @@ import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_profil.dart';
 import 'package:my_sbum/fitur/aksi/layar_keluar.dart';
+import 'package:my_sbum/model/profil_pengguna.dart';
 
 /// Keterangan kelas: _C adalah widget/helper internal untuk menyusun bagian kecil UI atau state.
 class _C {
@@ -23,12 +25,137 @@ class _C {
 }
 
 /// Keterangan kelas: ProfilSayaScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
-class ProfilSayaScreen extends StatelessWidget {
+class ProfilSayaScreen extends StatefulWidget {
   const ProfilSayaScreen({super.key});
 
   @override
+  State<ProfilSayaScreen> createState() => _ProfilSayaScreenState();
+}
+
+class _ProfilSayaScreenState extends State<ProfilSayaScreen> {
+  final _repository = const ProfileRepositoryImpl();
+  final _imagePicker = ImagePicker();
+  late Future<UserProfile> _profileFuture;
+  bool _isUploadingPhoto = false;
+  int _avatarCacheKey = DateTime.now().millisecondsSinceEpoch;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileFuture = _repository.getCurrentProfile();
+  }
+
+  Future<void> _editProfile(UserProfile profile) async {
+    final result = await Navigator.pushNamed<dynamic>(
+      context,
+      AppRoutes.ubahProfil,
+      arguments: profile,
+    );
+    if (mounted && result is UserProfile) {
+      setState(() {
+        _avatarCacheKey = DateTime.now().millisecondsSinceEpoch;
+        _profileFuture = Future.value(result);
+      });
+    }
+  }
+
+  Future<void> _pickProfilePicture() async {
+    if (_isUploadingPhoto) return;
+    try {
+      final image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (image == null || !mounted) return;
+      setState(() {
+        _isUploadingPhoto = true;
+      });
+      final updatedProfile = await _repository.updateProfilePicture(
+        bytes: await image.readAsBytes(),
+        fileName: image.name,
+      );
+      if (!mounted) return;
+      setState(() {
+        _avatarCacheKey = DateTime.now().millisecondsSinceEpoch;
+        _profileFuture = Future.value(updatedProfile);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Foto profil berhasil diperbarui.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memperbarui foto profil: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingPhoto = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final profile = const ProfileRepositoryImpl().getCurrentProfile();
+    return FutureBuilder<UserProfile>(
+      future: _profileFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _buildStatusPage(
+            const CircularProgressIndicator(color: _C.green),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return _buildStatusPage(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Profil tidak dapat dimuat.'),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () {
+                    setState(() {
+                      _profileFuture = _repository.getCurrentProfile();
+                    });
+                  },
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+          );
+        }
+        return _buildProfile(context, snapshot.data!);
+      },
+    );
+  }
+
+  Widget _buildStatusPage(Widget content) {
+    return AppScaffold(
+      showBackground: true,
+      body: Stack(
+        children: [
+          const AppPageBackgroundLayer(),
+          SafeArea(
+            top: false,
+            bottom: false,
+            child: Column(
+              children: [
+                const AppPageHeader(title: 'Profil Saya'),
+                Expanded(child: Center(child: content)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfile(BuildContext context, UserProfile profile) {
+    final resolvedAvatarUrl = profile.avatarUrl.startsWith('http')
+        ? '${profile.avatarUrl}${profile.avatarUrl.contains('?') ? '&' : '?'}t=$_avatarCacheKey'
+        : profile.avatarUrl;
 
     return AppScaffold(
       showBackground: true,
@@ -93,11 +220,8 @@ class ProfilSayaScreen extends StatelessWidget {
                                           shape: BoxShape.circle,
                                         ),
                                         child: ClipOval(
-                                          child: AppImage(
-                                            profile.avatarUrl,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                Container(
+                                          child: profile.avatarUrl.isEmpty
+                                              ? Container(
                                                   color: const Color(
                                                     0xFFE2E8F0,
                                                   ),
@@ -106,8 +230,25 @@ class ProfilSayaScreen extends StatelessWidget {
                                                     size: 60,
                                                     color: _C.green,
                                                   ),
+                                                )
+                                              : AppImage(
+                                                  resolvedAvatarUrl,
+                                                  key: ValueKey(
+                                                    resolvedAvatarUrl,
+                                                  ),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, _, _) =>
+                                                      Container(
+                                                        color: const Color(
+                                                          0xFFE2E8F0,
+                                                        ),
+                                                        child: const Icon(
+                                                          Icons.person_rounded,
+                                                          size: 60,
+                                                          color: _C.green,
+                                                        ),
+                                                      ),
                                                 ),
-                                          ),
                                         ),
                                       ),
                                     ),
@@ -125,15 +266,24 @@ class ProfilSayaScreen extends StatelessWidget {
                                         elevation: 2,
                                         child: InkWell(
                                           customBorder: const CircleBorder(),
-                                          // TODO: arahkan ke halaman edit profil
-                                          onTap: () {},
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(9),
-                                            child: Icon(
-                                              Icons.edit_rounded,
-                                              size: 18,
-                                              color: Colors.white,
-                                            ),
+                                          onTap: _pickProfilePicture,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(9),
+                                            child: _isUploadingPhoto
+                                                ? const SizedBox(
+                                                    width: 18,
+                                                    height: 18,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: Colors.white,
+                                                        ),
+                                                  )
+                                                : const Icon(
+                                                    Icons.camera_alt_rounded,
+                                                    size: 18,
+                                                    color: Colors.white,
+                                                  ),
                                           ),
                                         ),
                                       ),
@@ -230,6 +380,16 @@ class ProfilSayaScreen extends StatelessWidget {
 
                         const SizedBox(height: 26),
 
+                        _ActionTile(
+                          icon: Icons.edit_outlined,
+                          title: 'Edit Profil',
+                          subtitle: 'Ubah nama, email, dan nomor telepon',
+                          color: _C.green,
+                          onTap: () => _editProfile(profile),
+                        ),
+
+                        const SizedBox(height: 26),
+
                         // ---------- PENGATURAN ----------
                         const _SectionLabel('KEAMANAN'),
                         _ActionTile(
@@ -253,7 +413,9 @@ class ProfilSayaScreen extends StatelessWidget {
                                 LogoutDialogPage.showAndLogout(context),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _C.red,
-                              backgroundColor: _C.redSoft.withOpacity(0.5),
+                              backgroundColor: _C.redSoft.withValues(
+                                alpha: 0.5,
+                              ),
                               side: const BorderSide(color: _C.red, width: 1.2),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -404,7 +566,7 @@ class _ActionTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.12),
+                    color: color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, size: 20, color: color),

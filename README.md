@@ -9,8 +9,12 @@ pengembangan backend/web.
 - **Login mobile:** Flutter mengirim NIM/NIP atau email dan kata sandi ke API Laravel di `web/`.
   Gunakan akun aktif dari database development. Token berlaku satu hari dan disimpan
   di penyimpanan aman perangkat. Logout mencabut token sesi tersebut.
-- **Fitur mobile lainnya:** pendaftaran, perubahan kata sandi, dan pengajuan masih
-  menggunakan simulasi. Profil dan katalog masih menggunakan data contoh.
+- **Pendaftaran mobile:** nama, NIM/NIP, email, nomor HP, dan kata sandi dikirim
+  ke API Laravel lalu disimpan sebagai akun mahasiswa. Setelah berhasil, pengguna
+  dapat masuk menggunakan NIM/NIP atau email.
+- **Fitur mobile lainnya:** perubahan kata sandi dan pengajuan masih menggunakan
+  simulasi. Profil masih menggunakan data contoh; katalog ruangan dibaca dari
+  database melalui API Laravel.
 
 ---
 

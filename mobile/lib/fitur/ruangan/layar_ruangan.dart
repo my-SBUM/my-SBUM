@@ -6,6 +6,7 @@ import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_ruangan.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_ruangan_api.dart';
 import 'package:my_sbum/model/ruangan.dart';
 import 'package:my_sbum/komponen/bilah_atas_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
@@ -42,11 +43,41 @@ class _RuanganScreenState extends State<RuanganScreen> {
   // Sisanya dilihat lewat tombol "Lihat Ruangan Lainnya".
   static const int _maxTampil = 4;
 
-  final List<Ruangan> _semua = const RuanganRepositoryImpl().getAll();
+  final _repository = const RuanganRepositoryImpl();
+  List<Ruangan> _semua = [];
+  bool _memuat = true;
+  String? _error;
 
   final TextEditingController _searchCtrl = TextEditingController();
   _Filter _filter = _Filter.semua;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _muatRuangan();
+  }
+
+  Future<void> _muatRuangan() async {
+    setState(() {
+      _memuat = true;
+      _error = null;
+    });
+    try {
+      final ruangan = await _repository.getAll();
+      if (!mounted) return;
+      setState(() {
+        _semua = ruangan;
+        _memuat = false;
+      });
+    } on RuanganCatalogException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _memuat = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -131,57 +162,83 @@ class _RuanganScreenState extends State<RuanganScreen> {
 
                 const SizedBox(height: 16),
 
-                _SearchField(
-                  controller: _searchCtrl,
-                  onChanged: (v) {
-                    setState(() {
-                      _query = v;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 14),
-
-                _FilterRow(
-                  selected: _filter,
-                  jumlahSemua: _semua.length,
-                  jumlahTersedia: jumlahTersedia,
-                  jumlahTidak: jumlahTidak,
-                  onSelect: (f) {
-                    setState(() {
-                      _filter = f;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 18),
-
-                if (tampil.isEmpty)
-                  const _EmptyState()
-                else
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: tampil.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          mainAxisExtent: 272,
+                if (_memuat)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 72),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Column(
+                      children: [
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: _muatRuangan,
+                          child: const Text('Coba lagi'),
                         ),
-                    itemBuilder: (_, i) => _RuanganCard(
-                      item: tampil[i],
-                      onPilih: () => _aksi(tampil[i], pilih: true),
-                      onJadwal: () => _aksi(tampil[i], pilih: false),
+                      ],
                     ),
+                  )
+                else if (_semua.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: Text(
+                        'Belum ada data ruangan dari admin.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                else ...[
+                  _SearchField(
+                    controller: _searchCtrl,
+                    onChanged: (v) {
+                      setState(() {
+                        _query = v;
+                      });
+                    },
                   ),
-
-                if (hasil.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  _ProgressInfo(tampil: tampil.length, total: hasil.length),
                   const SizedBox(height: 14),
-                  _LihatLainnya(onTap: _bukaHalamanLainnya),
+                  _FilterRow(
+                    selected: _filter,
+                    jumlahSemua: _semua.length,
+                    jumlahTersedia: jumlahTersedia,
+                    jumlahTidak: jumlahTidak,
+                    onSelect: (f) {
+                      setState(() {
+                        _filter = f;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  if (tampil.isEmpty)
+                    const _EmptyState()
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: tampil.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                            mainAxisExtent: 272,
+                          ),
+                      itemBuilder: (_, i) => _RuanganCard(
+                        item: tampil[i],
+                        onPilih: () => _aksi(tampil[i], pilih: true),
+                        onJadwal: () => _aksi(tampil[i], pilih: false),
+                      ),
+                    ),
+                  if (hasil.length > _maxTampil) ...[
+                    const SizedBox(height: 18),
+                    _ProgressInfo(tampil: tampil.length, total: hasil.length),
+                    const SizedBox(height: 14),
+                    _LihatLainnya(onTap: _bukaHalamanLainnya),
+                  ],
                 ],
               ],
             ),

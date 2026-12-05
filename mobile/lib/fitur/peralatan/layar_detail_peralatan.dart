@@ -56,7 +56,7 @@ class _PeralatanDetailScreenState extends State<PeralatanDetailScreen> {
     return Equipment(
       name: selected.nama,
       code: 'SBUM',
-      stock: selected.stok,
+      stock: selected.stokDiketahui ? selected.stok : null,
       unit: 'Unit',
       location: selected.lokasi,
       completeness: const ['Periksa kelengkapan saat pengambilan.'],
@@ -329,7 +329,9 @@ class _InfoCard extends StatelessWidget {
           _InfoRow(
             icon: Icons.people_outline_rounded,
             label: 'Stok Peralatan',
-            value: '${equipment.stock} ${equipment.unit}',
+            value: equipment.stock == null
+                ? 'Belum tersedia'
+                : '${equipment.stock} ${equipment.unit}',
           ),
           const _InfoDivider(),
           _InfoRow(

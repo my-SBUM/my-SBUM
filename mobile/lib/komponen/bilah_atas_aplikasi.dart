@@ -1,10 +1,9 @@
 // Penjelasan edukatif: Komponen UI yang dapat dipakai ulang agar tampilan dan interaksi antar layar tetap konsisten.
 
 import 'package:flutter/material.dart';
-import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
-import 'package:my_sbum/data/repositori/implementasi_repositori_profil.dart';
 import 'package:my_sbum/komponen/logo_aplikasi.dart';
+import 'package:my_sbum/komponen/avatar_profil.dart';
 
 /// Keterangan kelas: AppHeader adalah class/widget utama yang menyediakan tanggung jawab sesuai file ini.
 class AppHeader extends StatelessWidget {
@@ -14,9 +13,6 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Foto diambil dari data profil yang sama dengan halaman Profil Saya
-    final profile = const ProfileRepositoryImpl().getCurrentProfile();
-
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -81,16 +77,7 @@ class AppHeader extends StatelessWidget {
                 child: SizedBox(
                   width: 35,
                   height: 35,
-                  child: ClipOval(
-                    child: AppImage(
-                      profile.avatarUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
-                        color: Color(0xFFE2E8F0),
-                        child: Icon(Icons.person, color: _green, size: 26),
-                      ),
-                    ),
-                  ),
+                  child: ClipOval(child: const AvatarProfil()),
                 ),
               ),
             ),

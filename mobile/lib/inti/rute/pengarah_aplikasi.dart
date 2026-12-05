@@ -23,6 +23,7 @@ import 'package:my_sbum/fitur/lainnya/layar_notifikasi.dart';
 import 'package:my_sbum/fitur/lainnya/layar_panduan_pengajuan.dart';
 import 'package:my_sbum/fitur/profil/layar_ubah_kata_sandi.dart';
 import 'package:my_sbum/fitur/profil/layar_profil.dart';
+import 'package:my_sbum/fitur/profil/layar_ubah_profil.dart';
 import 'package:my_sbum/fitur/ruangan/layar_ruangan_lainnya.dart';
 import 'package:my_sbum/fitur/ruangan/layar_detail_ruangan.dart';
 import 'package:my_sbum/fitur/ruangan/layar_ruangan.dart';
@@ -36,6 +37,7 @@ import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_berhasil.dart';
 import 'package:my_sbum/model/ruangan.dart';
 import 'package:my_sbum/model/peralatan.dart';
 import 'package:my_sbum/model/catatan_pengajuan.dart';
+import 'package:my_sbum/model/profil_pengguna.dart';
 
 /// Keterangan kelas: AppRouter adalah class/widget utama yang menyediakan tanggung jawab sesuai file ini.
 class AppRouter {
@@ -109,6 +111,11 @@ class AppRouter {
         type: GuideArticleType.cancellation,
       ),
       AppRoutes.profilSaya => const ProfilSayaScreen(),
+      AppRoutes.ubahProfil => UbahProfilScreen(
+        profile: settings.arguments is UserProfile
+            ? settings.arguments! as UserProfile
+            : null,
+      ),
       AppRoutes.ubahPassword => const UbahPasswordScreen(),
       _ => null,
     };

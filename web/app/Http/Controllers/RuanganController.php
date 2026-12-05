@@ -5,13 +5,51 @@ namespace App\Http\Controllers;
 use App\Models\Fasilitas;
 use App\Models\Ruangan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class RuanganController extends Controller
 {
-    public function index()
+    /**
+     * Memastikan hanya role 'admin' yang bisa mengakses fitur Kelola Ruangan,
+     * serta mencatat UNAUTHORIZED_ACTION jika diakses oleh role lain.
+     */
+    private function ensureAdminAccess(Request $request, ?string $objectId = null): void
     {
+        $user = Auth::user();
+
+        if ($user && $user->role !== 'admin') {
+            DB::table('audit_logs')->insert([
+                'actor_id' => (string) $user->id_number,
+                'actor_type' => $user->role,
+                'event_type' => 'UNAUTHORIZED_ACTION',
+                'action' => 'ACCESS_DENIED',
+                'object_type' => 'ruangans',
+                'object_id' => $objectId,
+                'route' => $request->path(),
+                'method' => $request->method(),
+                'result' => 'FAILURE',
+                'status_code' => 403,
+                'request_id' => $request->header('X-Request-ID') ?? (string) Str::uuid(),
+                'ip_address' => $request->ip(),
+                'details' => json_encode([
+                    'reason' => 'Insufficient role privilege',
+                    'required_role' => 'admin',
+                    'actual_role' => $user->role,
+                ]),
+                'created_at' => now(),
+            ]);
+
+            abort(403, 'Akses ditolak! Anda tidak memiliki hak akses Admin untuk mengakses fitur ini.');
+        }
+    }
+
+    public function index(Request $request)
+    {
+        $this->ensureAdminAccess($request);
+
         // Eager load relasi fasilitasRelasi agar query cepat dan ringan
         $ruangans = Ruangan::with('fasilitasRelasi')
             ->orderBy('id_ruangan', 'desc')
@@ -24,6 +62,8 @@ class RuanganController extends Controller
 
     public function store(Request $request)
     {
+        $this->ensureAdminAccess($request);
+
         $validated = $request->validate([
             'kode_ruangan' => 'required|string|max:255|unique:ruangans,kode_ruangan',
             'name_ruangan' => 'required|string|max:255',
@@ -70,7 +110,7 @@ class RuanganController extends Controller
             'pic_name' => $namaPic,
         ], JSON_UNESCAPED_UNICODE);
 
-        DB::transaction(function () use ($validated, $fotoBiner, $metaDeskripsi, $idGedung, $idNumber, $nomorLantai, $daftarFasilitas) {
+        DB::transaction(function () use ($request, $validated, $fotoBiner, $metaDeskripsi, $idGedung, $idNumber, $nomorLantai, $daftarFasilitas) {
             // 5. Simpan data utama ke tabel ruangans
             $ruangan = Ruangan::create([
                 'kode_ruangan' => strtoupper(trim($validated['kode_ruangan'])),
@@ -91,11 +131,125 @@ class RuanganController extends Controller
                     'id_ruangan' => $ruangan->id_ruangan,
                 ]);
             }
+
+            // [AUDIT LOG] Catat DML CREATE (Tanpa menyimpan foto biner)
+            $user = Auth::user();
+            DB::table('audit_logs')->insert([
+                'actor_id' => $user ? (string) $user->id_number : null,
+                'actor_type' => $user ? $user->role : 'admin',
+                'event_type' => 'DATA_CREATE',
+                'action' => 'CREATE',
+                'object_type' => 'ruangans',
+                'object_id' => (string) $ruangan->id_ruangan,
+                'route' => $request->path(),
+                'method' => $request->method(),
+                'result' => 'SUCCESS',
+                'status_code' => 201,
+                'request_id' => $request->header('X-Request-ID') ?? (string) Str::uuid(),
+                'ip_address' => $request->ip(),
+                'details' => json_encode([
+                    'kode_ruangan' => $ruangan->kode_ruangan,
+                    'name_ruangan' => $ruangan->name_ruangan,
+                    'status_ruangan' => $ruangan->status_ruangan,
+                ]),
+                'created_at' => now(),
+            ]);
         });
 
         return redirect()
             ->route('kelola.ruangan.admin')
             ->with('success', 'Data ruangan "' . $validated['name_ruangan'] . '" dan fasilitasnya berhasil disimpan!');
+    }
+
+    /**
+     * Update data ruangan & catat audit DATA_UPDATE
+     */
+    public function update(Request $request, $id)
+    {
+        $this->ensureAdminAccess($request, (string) $id);
+
+        $ruangan = Ruangan::findOrFail($id);
+
+        $oldStatus = $ruangan->status_ruangan;
+        $oldKapasitas = $ruangan->kapasitas;
+
+        $newStatus = $request->input('status_ruangan', $oldStatus === 'tersedia' ? 'tidak_tersedia' : 'tersedia');
+        $newKapasitas = (int) $request->input('kapasitas', $oldKapasitas + 5);
+
+        DB::transaction(function () use ($request, $ruangan, $oldStatus, $newStatus, $oldKapasitas, $newKapasitas) {
+            $ruangan->update([
+                'status_ruangan' => $newStatus,
+                'kapasitas' => $newKapasitas,
+            ]);
+
+            // [AUDIT LOG] Catat DML UPDATE
+            $user = Auth::user();
+            DB::table('audit_logs')->insert([
+                'actor_id' => $user ? (string) $user->id_number : null,
+                'actor_type' => $user ? $user->role : 'admin',
+                'event_type' => 'DATA_UPDATE',
+                'action' => 'UPDATE',
+                'object_type' => 'ruangans',
+                'object_id' => (string) $ruangan->id_ruangan,
+                'route' => $request->path(),
+                'method' => $request->method(),
+                'result' => 'SUCCESS',
+                'status_code' => 200,
+                'request_id' => $request->header('X-Request-ID') ?? (string) Str::uuid(),
+                'ip_address' => $request->ip(),
+                'details' => json_encode([
+                    'changed_fields' => ['status_ruangan', 'kapasitas'],
+                    'status_ruangan' => ['old' => $oldStatus, 'new' => $newStatus],
+                    'kapasitas' => ['old' => $oldKapasitas, 'new' => $newKapasitas],
+                ]),
+                'created_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('kelola.ruangan.admin')
+            ->with('success', 'Data ruangan "' . $ruangan->name_ruangan . '" berhasil diperbarui!');
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $this->ensureAdminAccess($request, (string) $id);
+
+        $ruangan = Ruangan::findOrFail($id);
+        $ruanganId = (string) $ruangan->id_ruangan;
+        $kodeRuangan = $ruangan->kode_ruangan;
+        $namaRuangan = $ruangan->name_ruangan;
+
+        DB::transaction(function () use ($request, $ruangan, $ruanganId, $kodeRuangan, $namaRuangan) {
+            Fasilitas::where('id_ruangan', $ruangan->id_ruangan)->delete();
+            $ruangan->delete();
+
+            // [AUDIT LOG] Catat DML DELETE
+            $user = Auth::user();
+            DB::table('audit_logs')->insert([
+                'actor_id' => $user ? (string) $user->id_number : null,
+                'actor_type' => $user ? $user->role : 'admin',
+                'event_type' => 'DATA_DELETE',
+                'action' => 'DELETE',
+                'object_type' => 'ruangans',
+                'object_id' => $ruanganId,
+                'route' => $request->path(),
+                'method' => $request->method(),
+                'result' => 'SUCCESS',
+                'status_code' => 200,
+                'request_id' => $request->header('X-Request-ID') ?? (string) Str::uuid(),
+                'ip_address' => $request->ip(),
+                'details' => json_encode([
+                    'deleted_kode_ruangan' => $kodeRuangan,
+                    'deleted_name_ruangan' => $namaRuangan,
+                ]),
+                'created_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('kelola.ruangan.admin')
+            ->with('success', 'Data ruangan "' . $namaRuangan . '" berhasil dihapus!');
     }
 
     private function getDaftarPic()
@@ -166,21 +320,6 @@ class RuanganController extends Controller
 
         $first = DB::table($table)->first();
         return $first ? (int) $first->{$pkCol} : 1;
-    }
-
-    public function destroy($id)
-    {
-        $ruangan = Ruangan::findOrFail($id);
-        $namaRuangan = $ruangan->name_ruangan;
-
-        DB::transaction(function () use ($ruangan) {
-            Fasilitas::where('id_ruangan', $ruangan->id_ruangan)->delete();
-            $ruangan->delete();
-        });
-
-        return redirect()
-            ->route('kelola.ruangan.admin')
-            ->with('success', 'Data ruangan "' . $namaRuangan . '" berhasil dihapus!');
     }
 
     private function resolveNomorLantai(int $lantai, int $idGedung): int

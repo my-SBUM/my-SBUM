@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
-import 'package:my_sbum/data/layanan/layanan_aplikasi_simulasi.dart';
+import 'package:my_sbum/data/repositori/implementasi_repositori_profil.dart';
 
 /// Keterangan kelas: UbahPasswordScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class UbahPasswordScreen extends StatefulWidget {
@@ -78,6 +78,8 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
       _isPasswordBaruFilled &&
       _isKonfirmasiPasswordFilled &&
       _passwordBaruController.text.length >= 8 &&
+      RegExp(r'^(?=.*[A-Za-z])(?=.*\d).+$')
+          .hasMatch(_passwordBaruController.text) &&
       _passwordBaruController.text == _konfirmasiPasswordController.text;
 
   Future<void> _saveChanges() async {
@@ -89,14 +91,19 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
       _showError('Password baru minimal 8 karakter.');
       return;
     }
+    if (!RegExp(r'^(?=.*[A-Za-z])(?=.*\d).+$')
+        .hasMatch(_passwordBaruController.text)) {
+      _showError('Password baru harus berisi huruf dan angka.');
+      return;
+    }
     if (_passwordBaruController.text != _konfirmasiPasswordController.text) {
       _showError('Konfirmasi password tidak sama.');
       return;
     }
     setState(() => _isSaving = true);
     try {
-      await const MockAppService().changePassword(
-        oldPassword: _passwordLamaController.text,
+      await const ProfileRepositoryImpl().changePassword(
+        currentPassword: _passwordLamaController.text,
         newPassword: _passwordBaruController.text,
       );
       if (!mounted) return;

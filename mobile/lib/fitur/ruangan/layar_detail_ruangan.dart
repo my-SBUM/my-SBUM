@@ -46,13 +46,18 @@ class RuanganDetailScreen extends StatelessWidget {
     if (selected == null) return _repository.getDefaultDetailRoom();
     return Room(
       name: selected.nama,
-      building: selected.lokasi,
-      floor: 0,
+      building: selected.gedung ?? selected.lokasi,
+      floor:
+          int.tryParse(
+            (selected.lantai ?? '').replaceAll(RegExp(r'[^0-9]'), ''),
+          ) ??
+          0,
       capacity: selected.kapasitas,
       location: selected.lokasi,
-      facilities: const ['AC', 'WiFi'],
-      imageUrl: selected.gambar ?? _repository.getDefaultDetailRoom().imageUrl,
-      available: selected.tersedia,
+      facilities: selected.fasilitas,
+      imageUrl: selected.gambar ?? '',
+      available: selected.tersedia && !selected.dalamPerawatan,
+      inMaintenance: selected.dalamPerawatan,
     );
   }
 
@@ -171,30 +176,40 @@ class _HeroImage extends StatelessWidget {
       child: SizedBox(
         height: 180,
         width: double.infinity,
-        child: AppImage(
-          url,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return Container(
-              color: AppColors.chip,
-              alignment: Alignment.center,
-              child: const CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.green,
+        child: url.isEmpty
+            ? Container(
+                color: AppColors.chip,
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.meeting_room_outlined,
+                  size: 48,
+                  color: AppColors.mutedLight,
+                ),
+              )
+            : AppImage(
+                url,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return Container(
+                    color: AppColors.chip,
+                    alignment: Alignment.center,
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.green,
+                    ),
+                  );
+                },
+                errorBuilder: (context, error, stack) => Container(
+                  color: AppColors.chip,
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.meeting_room_outlined,
+                    size: 48,
+                    color: AppColors.mutedLight,
+                  ),
+                ),
               ),
-            );
-          },
-          errorBuilder: (context, error, stack) => Container(
-            color: AppColors.chip,
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.meeting_room_outlined,
-              size: 48,
-              color: AppColors.mutedLight,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -211,8 +226,14 @@ class _TitleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = room.available ? AppColors.green : AppColors.danger;
-    final statusBg = room.available
+    final statusColor = room.inMaintenance
+        ? const Color(0xFFC2410C)
+        : room.available
+        ? AppColors.green
+        : AppColors.danger;
+    final statusBg = room.inMaintenance
+        ? const Color(0xFFFFEDD5)
+        : room.available
         ? AppColors.greenSoft
         : const Color(0xFFFEE2E2);
 
@@ -263,7 +284,11 @@ class _TitleRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                room.available ? 'Tersedia' : 'Terpakai',
+                room.inMaintenance
+                    ? 'Perawatan'
+                    : room.available
+                    ? 'Tersedia'
+                    : 'Tidak Tersedia',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
