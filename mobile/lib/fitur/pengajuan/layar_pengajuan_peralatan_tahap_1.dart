@@ -7,10 +7,13 @@ import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
+import 'package:my_sbum/model/peralatan.dart';
 
 /// Keterangan kelas: DetailPeralatanCekJadwalScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class DetailPeralatanCekJadwalScreen extends StatefulWidget {
-  const DetailPeralatanCekJadwalScreen({super.key});
+  const DetailPeralatanCekJadwalScreen({super.key, this.peralatan});
+
+  final Peralatan? peralatan;
 
   @override
   State<DetailPeralatanCekJadwalScreen> createState() =>
@@ -27,6 +30,17 @@ class _DetailPeralatanCekJadwalScreenState
 
   static const Color _ink = Color(0xFF1E293B);
   static const Color _hint = Color(0xFF94A3B8);
+
+  /// Mengambil objek Peralatan dari parameter konstruktor maupun ModalRoute arguments
+  Peralatan? get _peralatan {
+    if (widget.peralatan != null) return widget.peralatan;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Peralatan) return args;
+    if (args is Map && args['peralatan'] is Peralatan) {
+      return args['peralatan'] as Peralatan;
+    }
+    return null;
+  }
 
   bool get _isLengkap =>
       _tanggalPeminjaman != null && _jamMulai != null && _jamSelesai != null;
@@ -151,7 +165,9 @@ class _DetailPeralatanCekJadwalScreenState
     final arguments = previous is Map
         ? Map<String, dynamic>.from(previous)
         : <String, dynamic>{};
-    if (previous != null && previous is! Map) {
+    if (_peralatan != null) {
+      arguments['peralatan'] = _peralatan;
+    } else if (previous != null && previous is! Map) {
       arguments['peralatan'] = previous;
     }
     arguments.addAll({
@@ -250,6 +266,16 @@ class _DetailPeralatanCekJadwalScreenState
   @override
   Widget build(BuildContext context) {
     final lengkap = _isLengkap;
+    final alat = _peralatan;
+
+    final namaAlat = alat?.nama.trim().isNotEmpty == true
+        ? alat!.nama.trim()
+        : 'Peralatan tidak ditemukan';
+    final kodeAlat = alat?.kode.trim().isNotEmpty == true
+        ? alat!.kode.trim()
+        : '-';
+    final tersedia = alat?.tersedia ?? false;
+    final gambarUrl = alat?.gambar?.trim() ?? '';
 
     return AppScaffold(
       showBackground: true,
@@ -291,7 +317,7 @@ class _DetailPeralatanCekJadwalScreenState
 
                         const SizedBox(height: 28),
 
-                        // Item card
+                        // Item card (Dinamis sesuai database)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
@@ -315,41 +341,57 @@ class _DetailPeralatanCekJadwalScreenState
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: AppImage(
-                                  'assets/images/foto_lokal_01_0574d1235e.jpg',
-                                  width: 120,
-                                  height: 110,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Container(
-                                      width: 120,
-                                      height: 110,
-                                      color: Colors.grey.shade300,
-                                      child: const Icon(
-                                        Icons.image_not_supported,
+                                child: gambarUrl.isNotEmpty
+                                    ? AppImage(
+                                        gambarUrl,
+                                        width: 120,
+                                        height: 110,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                              return Container(
+                                                width: 120,
+                                                height: 110,
+                                                color: const Color(0xFFF1F5F9),
+                                                child: const Icon(
+                                                  Icons.photo_camera_outlined,
+                                                  color: Color(0xFF94A3B8),
+                                                  size: 36,
+                                                ),
+                                              );
+                                            },
+                                      )
+                                    : Container(
+                                        width: 120,
+                                        height: 110,
+                                        color: const Color(0xFFF1F5F9),
+                                        child: const Icon(
+                                          Icons.photo_camera_outlined,
+                                          color: Color(0xFF94A3B8),
+                                          size: 36,
+                                        ),
                                       ),
-                                    );
-                                  },
-                                ),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'Kamera Luminux',
-                                      style: TextStyle(
-                                        fontSize: 22,
+                                    Text(
+                                      namaAlat,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 20,
                                         fontWeight: FontWeight.w800,
                                         color: _ink,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
-                                      'Kode : MMX - 208',
-                                      style: TextStyle(
-                                        fontSize: 15,
+                                    Text(
+                                      'Kode : $kodeAlat',
+                                      style: const TextStyle(
+                                        fontSize: 14,
                                         color: Color(0xFF64748B),
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -361,23 +403,29 @@ class _DetailPeralatanCekJadwalScreenState
                                         vertical: 6,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFDCFCE7),
+                                        color: tersedia
+                                            ? const Color(0xFFDCFCE7)
+                                            : const Color(0xFFFEE2E2),
                                         borderRadius: BorderRadius.circular(18),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           CircleAvatar(
-                                            radius: 6,
-                                            backgroundColor: Color(0xFF16A34A),
+                                            radius: 5,
+                                            backgroundColor: tersedia
+                                                ? const Color(0xFF16A34A)
+                                                : const Color(0xFFDC2626),
                                           ),
-                                          SizedBox(width: 8),
+                                          const SizedBox(width: 8),
                                           Text(
-                                            'Tersedia',
+                                            tersedia ? 'Tersedia' : 'Terpakai',
                                             style: TextStyle(
-                                              color: Color(0xFF15803D),
+                                              color: tersedia
+                                                  ? const Color(0xFF15803D)
+                                                  : const Color(0xFFDC2626),
                                               fontWeight: FontWeight.w800,
-                                              fontSize: 15,
+                                              fontSize: 14,
                                             ),
                                           ),
                                         ],
@@ -394,7 +442,7 @@ class _DetailPeralatanCekJadwalScreenState
 
                         // Pilih tanggal
                         const Text(
-                          'Pilih Waktu Pengajuan :',
+                          'Pilih Tanggal Pengajuan :',
                           style: TextStyle(
                             fontSize: 18,
                             color: _ink,
@@ -554,7 +602,7 @@ class _DetailPeralatanCekJadwalScreenState
                           width: double.infinity,
                           height: 56,
                           child: ElevatedButton.icon(
-                            onPressed: lengkap ? _lanjut : null,
+                            onPressed: (lengkap && tersedia) ? _lanjut : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0A6332),
                               foregroundColor: Colors.white,

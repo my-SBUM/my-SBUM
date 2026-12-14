@@ -6,6 +6,7 @@ import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
+import 'package:my_sbum/komponen/kartu_tahap_persetujuan.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_pengajuan.dart';
 import 'package:my_sbum/fitur/aksi/layar_pembatalan_pengajuan.dart';
 import 'package:my_sbum/model/catatan_pengajuan.dart';
@@ -27,13 +28,74 @@ class _C {
 
 /// Keterangan kelas: MenungguScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class MenungguScreen extends StatelessWidget {
-  const MenungguScreen({super.key, this.record});
+  const MenungguScreen({
+    super.key,
+    this.record,
+    this.roomCode,
+    this.roomPicName,
+    this.roomPicPhone,
+  });
 
   final RequestRecord? record;
+  final String? roomCode;
+  final String? roomPicName;
+  final String? roomPicPhone;
+
+  /// Memisahkan nama ruangan dan kode di dalam kurung, misal: "Batam Center (A4)" -> nama: "Batam Center", kode: "A4"
+  ({String cleanTitle, String? extractedCode}) _parseTitleAndCode(String raw) {
+    final match = RegExp(r'^(.*?)\s*\(([^)]+)\)\s*$').firstMatch(raw.trim());
+    if (match != null) {
+      final nama = match.group(1)?.trim() ?? raw.trim();
+      final kode = match.group(2)?.trim();
+      return (
+        cleanTitle: nama.isNotEmpty ? nama : raw.trim(),
+        extractedCode: (kode != null && kode.isNotEmpty) ? kode : null,
+      );
+    }
+    return (cleanTitle: raw.trim(), extractedCode: null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final detail = const RequestRepositoryImpl().getSampleStatusDetail();
+    final rawTitle = record?.title ?? detail.title;
+    final parsed = _parseTitleAndCode(rawTitle);
+
+    final title = parsed.cleanTitle;
+    final kodeRuangan = (roomCode != null && roomCode!.trim().isNotEmpty)
+        ? roomCode!.trim()
+        : (parsed.extractedCode ?? '-');
+
+    final building = record == null
+        ? detail.building
+        : record!.isRoom
+        ? 'Peminjaman ruangan'
+        : 'Peminjaman peralatan';
+    final requestDate = record?.date ?? detail.date;
+    final requestPic = record?.pic;
+    final imageUrl = record == null
+        ? detail.imageUrl
+        : record!.roomImageUrl ?? '';
+    final capacity = record == null
+        ? detail.capacity
+        : record!.capacity != null && record!.capacity! > 0
+        ? '${record!.capacity} Orang'
+        : 'Belum tersedia';
+    final location = record == null
+        ? detail.location
+        : record!.location ?? 'Belum tersedia';
+    final facilities = record == null
+        ? detail.facilities
+        : record!.facilities ?? const <String>[];
+
+    final picName = record?.roomPicName ?? roomPicName;
+    final picPhone = record?.roomPicPhone ?? roomPicPhone;
+    final namaPicRuangan = (picName != null && picName.trim().isNotEmpty)
+        ? picName.trim()
+        : 'Belum tersedia';
+    final noHpPicRuangan = (picPhone != null && picPhone.trim().isNotEmpty)
+        ? picPhone.trim()
+        : 'Belum tersedia';
 
     return AppScaffold(
       showBackground: true,
@@ -47,7 +109,11 @@ class MenungguScreen extends StatelessWidget {
             child: Column(
               children: [
                 // Header aplikasi
-                const AppPageHeader(title: 'Detail Ruangan'),
+                AppPageHeader(
+                  title: record == null
+                      ? 'Detail Ruangan'
+                      : 'Detail ${record!.status}',
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -59,7 +125,7 @@ class MenungguScreen extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: AppImage(
-                            detail.imageUrl,
+                            imageUrl,
                             height: 200,
                             width: double.infinity,
                             fit: BoxFit.cover,
@@ -79,7 +145,7 @@ class MenungguScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
 
-                        // Judul + badge status
+                        // Judul + badge status (tanpa kode ruangan di samping judul)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -88,7 +154,7 @@ class MenungguScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    detail.title,
+                                    title,
                                     style: const TextStyle(
                                       fontSize: 26,
                                       fontWeight: FontWeight.w800,
@@ -99,7 +165,7 @@ class MenungguScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    detail.building,
+                                    building,
                                     style: const TextStyle(
                                       fontSize: 14,
                                       color: _C.muted,
@@ -141,13 +207,20 @@ class MenungguScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 22),
 
+                        if (record != null) ...[
+                          ApprovalProgressCard(record: record!),
+                          const SizedBox(height: 20),
+                        ],
+
                         // Kartu ID pengajuan + sesi
                         _Card(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'ID PENGAJUAN: ${detail.displayId}',
+                                record == null
+                                    ? 'ID PENGAJUAN: ${detail.displayId}'
+                                    : 'ID PENGAJUAN',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
@@ -155,6 +228,17 @@ class MenungguScreen extends StatelessWidget {
                                   letterSpacing: 0.3,
                                 ),
                               ),
+                              if (record != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  record!.id,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: _C.ink,
+                                  ),
+                                ),
+                              ],
                               const _CardDivider(),
                               Row(
                                 children: [
@@ -177,17 +261,19 @@ class MenungguScreen extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          detail.session,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                            color: _C.ink,
+                                        if (record == null) ...[
+                                          Text(
+                                            detail.session,
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w800,
+                                              color: _C.ink,
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(height: 2),
+                                          const SizedBox(height: 2),
+                                        ],
                                         Text(
-                                          detail.date,
+                                          requestDate,
                                           style: const TextStyle(
                                             fontSize: 14,
                                             color: _C.muted,
@@ -203,21 +289,39 @@ class MenungguScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 20),
 
-                        // Kartu kapasitas, lokasi, fasilitas
+                        // Kartu kode ruangan, kapasitas, lokasi, PIC ruangan, dan fasilitas
                         _Card(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _InfoRow(
+                                icon: Icons.qr_code_rounded,
+                                label: 'Kode Ruangan',
+                                value: kodeRuangan,
+                              ),
+                              const _CardDivider(),
+                              _InfoRow(
                                 icon: Icons.people_outline_rounded,
                                 label: 'Kapasitas',
-                                value: detail.capacity,
+                                value: capacity,
                               ),
                               const _CardDivider(),
                               _InfoRow(
                                 icon: Icons.apartment_outlined,
                                 label: 'Lokasi',
-                                value: detail.location,
+                                value: location,
+                              ),
+                              const _CardDivider(),
+                              _InfoRow(
+                                icon: Icons.badge_outlined,
+                                label: 'Nama PIC',
+                                value: namaPicRuangan,
+                              ),
+                              const _CardDivider(),
+                              _InfoRow(
+                                icon: Icons.phone_outlined,
+                                label: 'No. HP PIC',
+                                value: noHpPicRuangan,
                               ),
                               const _CardDivider(),
                               const Row(
@@ -244,11 +348,22 @@ class MenungguScreen extends StatelessWidget {
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
-                                    for (final facility in detail.facilities)
+                                    for (final facility in facilities)
                                       _FacilityChip(label: facility),
                                   ],
                                 ),
                               ),
+                              if (facilities.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.only(left: 38),
+                                  child: Text(
+                                    'Belum ada fasilitas terdaftar',
+                                    style: TextStyle(
+                                      color: _C.muted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -259,9 +374,11 @@ class MenungguScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Informasi Peminjam',
-                                style: TextStyle(
+                              Text(
+                                record == null
+                                    ? 'Informasi Peminjam'
+                                    : 'Kegiatan & Penanggung Jawab',
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: _C.ink,
@@ -286,7 +403,7 @@ class MenungguScreen extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          detail.borrower,
+                                          requestPic ?? detail.borrower,
                                           style: const TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w700,
@@ -294,43 +411,45 @@ class MenungguScreen extends StatelessWidget {
                                           ),
                                         ),
                                         const SizedBox(height: 1),
-                                        Text(
-                                          detail.borrowerRole,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                            color: _C.muted,
+                                        if (record == null)
+                                          Text(
+                                            detail.borrowerRole,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              color: _C.muted,
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 14),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 2),
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Keperluan: ',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w400,
-                                          color: _C.ink,
+                              if (record == null)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        const TextSpan(
+                                          text: 'Keperluan: ',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w400,
+                                            color: _C.ink,
+                                          ),
                                         ),
-                                      ),
-                                      TextSpan(
-                                        text: detail.purpose,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          color: _C.ink,
+                                        TextSpan(
+                                          text: detail.purpose,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            color: _C.ink,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
+                                    style: const TextStyle(fontSize: 14.5),
                                   ),
-                                  style: const TextStyle(fontSize: 14.5),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -349,14 +468,22 @@ class MenungguScreen extends StatelessWidget {
                     child: SizedBox(
                       height: 50,
                       child: ElevatedButton(
-                        onPressed: () => CancelRequestDialog.show(
-                          context,
-                          requestId: detail.requestId,
-                          ruangan: detail.title,
-                          tanggal: detail.date,
-                          waktu: detail.session,
-                          pic: detail.borrower,
-                        ),
+                        onPressed: () async {
+                          final canceled = await CancelRequestDialog.show(
+                            context,
+                            requestId: record?.id ?? detail.requestId,
+                            ruangan: title,
+                            tanggal: requestDate,
+                            waktu: record == null
+                                ? detail.session
+                                : requestDate,
+                            pic: requestPic ?? detail.borrower,
+                            isRoomRequest: record?.isRoom,
+                          );
+                          if (canceled && context.mounted && record != null) {
+                            Navigator.of(context).pop(true);
+                          }
+                        },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _C.redSoft,
                           foregroundColor: _C.red,

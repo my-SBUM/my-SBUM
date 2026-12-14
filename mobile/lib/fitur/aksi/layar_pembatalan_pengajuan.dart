@@ -2,6 +2,8 @@
 // Pemula dapat mengikuti alur dari build() ke callback interaksi, lalu melihat perubahan state atau perpindahan rute.
 
 import 'package:flutter/material.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_peralatan_api.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_ruangan_api.dart';
 import 'package:my_sbum/data/layanan/layanan_aplikasi_simulasi.dart';
 
 /// Keterangan kelas: CancelRequestDialog adalah class/widget utama yang menyediakan tanggung jawab sesuai file ini.
@@ -26,6 +28,7 @@ class CancelRequestDialog {
     String? tanggal,
     String? waktu,
     String? pic,
+    bool? isRoomRequest,
   }) async {
     final details = <MapEntry<String, String>>[
       if (ruangan != null) MapEntry('Ruangan', ruangan),
@@ -186,7 +189,13 @@ class CancelRequestDialog {
     if (confirmed != true) return false;
 
     try {
-      await const MockAppService().cancelRequest(requestId);
+      if (isRoomRequest == true) {
+        await const ApiRoomRequestDataSource().cancel(requestId);
+      } else if (isRoomRequest == false) {
+        await const ApiEquipmentRequestDataSource().cancel(requestId);
+      } else {
+        await const MockAppService().cancelRequest(requestId);
+      }
       if (!context.mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pengajuan berhasil dibatalkan.')),

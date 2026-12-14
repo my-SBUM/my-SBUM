@@ -1,16 +1,25 @@
-// Penjelasan edukatif: Implementasi repository yang menjadi perantara layar dengan sumber data lokal; operasi baca/tulis dipusatkan di sini.
-// Repository biasanya dipanggil layar, sedangkan sumber data lokal menyimpan sumber nilai simulasi.
+import 'package:flutter/foundation.dart';
 
 import '../sumber_data/sumber_data_notifikasi_lokal.dart';
 import '../model/catatan_notifikasi.dart';
 
-/// Keterangan kelas: NotificationRepositoryImpl adalah class akses data yang memisahkan kebutuhan UI dari penyimpanan lokal.
+final notificationUnreadCount = ValueNotifier<int>(0);
+
 class NotificationRepositoryImpl {
   const NotificationRepositoryImpl({
-    this.dataSource = const LocalNotificationDataSource(),
+    this.dataSource = const ApiNotificationDataSource(),
   });
 
-  final LocalNotificationDataSource dataSource;
+  final ApiNotificationDataSource dataSource;
 
-  List<NotificationRecord> getAll() => dataSource.getAll();
+  Future<List<NotificationRecord>> getAll() async {
+    final items = await dataSource.getAll();
+    notificationUnreadCount.value = items.where((item) => item.isNew).length;
+    return items;
+  }
+
+  Future<void> markAsRead(int id) async {
+    await dataSource.markAsRead(id);
+    await getAll();
+  }
 }

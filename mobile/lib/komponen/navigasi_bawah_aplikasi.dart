@@ -1,6 +1,7 @@
 // Penjelasan edukatif: Komponen UI yang dapat dipakai ulang agar tampilan dan interaksi antar layar tetap konsisten.
 
 import 'package:flutter/material.dart';
+import 'package:my_sbum/data/repositori/implementasi_repositori_notifikasi.dart';
 
 /// Keterangan kelas: AppBottomNavigation adalah class/widget utama yang menyediakan tanggung jawab sesuai file ini.
 class AppBottomNavigation extends StatelessWidget {
@@ -32,17 +33,23 @@ class AppBottomNavigation extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: 64,
-          child: Row(
-            children: [
-              for (var index = 0; index < _items.length; index++)
-                Expanded(
-                  child: _NavigationItem(
-                    item: _items[index],
-                    selected: currentIndex == index,
-                    onTap: () => onTap(index),
-                  ),
-                ),
-            ],
+          child: ValueListenableBuilder<int>(
+            valueListenable: notificationUnreadCount,
+            builder: (context, unreadCount, _) {
+              return Row(
+                children: [
+                  for (var index = 0; index < _items.length; index++)
+                    Expanded(
+                      child: _NavigationItem(
+                        item: _items[index],
+                        selected: currentIndex == index,
+                        showBadge: index == 4 && unreadCount > 0,
+                        onTap: () => onTap(index),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -55,11 +62,13 @@ class _NavigationItem extends StatelessWidget {
   const _NavigationItem({
     required this.item,
     required this.selected,
+    required this.showBadge,
     required this.onTap,
   });
 
   final (IconData, IconData, String) item;
   final bool selected;
+  final bool showBadge;
   final VoidCallback onTap;
 
   @override
@@ -81,7 +90,26 @@ class _NavigationItem extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          Icon(selected ? item.$2 : item.$1, color: color, size: 24),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(selected ? item.$2 : item.$1, color: color, size: 24),
+              if (showBadge)
+                Positioned(
+                  top: -3,
+                  right: -5,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: 2),
           Text(
             item.$3,

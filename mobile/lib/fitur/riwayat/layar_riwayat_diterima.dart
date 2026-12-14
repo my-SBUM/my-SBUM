@@ -6,6 +6,7 @@ import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
+import 'package:my_sbum/komponen/kartu_tahap_persetujuan.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_pengajuan.dart';
 import 'package:my_sbum/model/catatan_pengajuan.dart';
 
@@ -31,6 +32,28 @@ class DiterimaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final detail = const RequestRepositoryImpl().getSampleStatusDetail();
+    final title = record?.title ?? detail.title;
+    final building = record == null
+        ? detail.building
+        : record!.isRoom
+        ? 'Peminjaman ruangan'
+        : 'Peminjaman peralatan';
+    final requestDate = record?.date ?? detail.date;
+    final requestPic = record?.pic;
+    final imageUrl = record == null
+        ? detail.imageUrl
+        : record!.roomImageUrl ?? '';
+    final capacity = record == null
+        ? detail.capacity
+        : record!.capacity != null && record!.capacity! > 0
+        ? '${record!.capacity} Orang'
+        : 'Belum tersedia';
+    final location = record == null
+        ? detail.location
+        : record!.location ?? 'Belum tersedia';
+    final facilities = record == null
+        ? detail.facilities
+        : record!.facilities ?? const <String>[];
 
     return AppScaffold(
       showBackground: true,
@@ -44,7 +67,11 @@ class DiterimaScreen extends StatelessWidget {
             child: Column(
               children: [
                 // Header aplikasi
-                const AppPageHeader(title: 'Detail Ruangan'),
+                AppPageHeader(
+                  title: record == null
+                      ? 'Detail Ruangan'
+                      : 'Detail ${record!.status}',
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -56,7 +83,7 @@ class DiterimaScreen extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: AppImage(
-                            detail.imageUrl,
+                            imageUrl,
                             height: 200,
                             width: double.infinity,
                             fit: BoxFit.cover,
@@ -85,7 +112,7 @@ class DiterimaScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    detail.title,
+                                    title,
                                     style: const TextStyle(
                                       fontSize: 26,
                                       fontWeight: FontWeight.w800,
@@ -96,7 +123,7 @@ class DiterimaScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    detail.building,
+                                    building,
                                     style: const TextStyle(
                                       fontSize: 14,
                                       color: _C.muted,
@@ -138,13 +165,20 @@ class DiterimaScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 22),
 
+                        if (record != null) ...[
+                          ApprovalProgressCard(record: record!),
+                          const SizedBox(height: 20),
+                        ],
+
                         // Kartu ID pengajuan + sesi
                         _Card(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'ID PENGAJUAN: ${detail.displayId}',
+                                record == null
+                                    ? 'ID PENGAJUAN: ${detail.displayId}'
+                                    : 'ID PENGAJUAN',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
@@ -152,6 +186,17 @@ class DiterimaScreen extends StatelessWidget {
                                   letterSpacing: 0.3,
                                 ),
                               ),
+                              if (record != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  record!.id,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: _C.ink,
+                                  ),
+                                ),
+                              ],
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 14),
                                 child: Divider(
@@ -181,17 +226,19 @@ class DiterimaScreen extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          detail.session,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                            color: _C.ink,
+                                        if (record == null) ...[
+                                          Text(
+                                            detail.session,
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w800,
+                                              color: _C.ink,
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(height: 2),
+                                          const SizedBox(height: 2),
+                                        ],
                                         Text(
-                                          detail.date,
+                                          requestDate,
                                           style: const TextStyle(
                                             fontSize: 14,
                                             color: _C.muted,
@@ -215,13 +262,13 @@ class DiterimaScreen extends StatelessWidget {
                               _InfoRow(
                                 icon: Icons.people_outline_rounded,
                                 label: 'Kapasitas',
-                                value: detail.capacity,
+                                value: capacity,
                               ),
                               const _CardDivider(),
                               _InfoRow(
                                 icon: Icons.apartment_outlined,
                                 label: 'Lokasi',
-                                value: detail.location,
+                                value: location,
                               ),
                               const _CardDivider(),
                               const Row(
@@ -248,11 +295,22 @@ class DiterimaScreen extends StatelessWidget {
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
-                                    for (final facility in detail.facilities)
+                                    for (final facility in facilities)
                                       _FacilityChip(label: facility),
                                   ],
                                 ),
                               ),
+                              if (facilities.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.only(left: 38),
+                                  child: Text(
+                                    'Belum ada fasilitas terdaftar',
+                                    style: TextStyle(
+                                      color: _C.muted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -263,8 +321,10 @@ class DiterimaScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Informasi Peminjam',
+                              Text(
+                                record == null
+                                    ? 'Informasi Peminjam'
+                                    : 'Kegiatan & Penanggung Jawab',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -290,7 +350,7 @@ class DiterimaScreen extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          detail.borrower,
+                                          requestPic ?? detail.borrower,
                                           style: const TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
@@ -298,43 +358,45 @@ class DiterimaScreen extends StatelessWidget {
                                           ),
                                         ),
                                         const SizedBox(height: 1),
-                                        Text(
-                                          detail.borrowerRole,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: _C.muted,
+                                        if (record == null)
+                                          Text(
+                                            detail.borrowerRole,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: _C.muted,
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 18),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 2),
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Keperluan: ',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w400,
-                                          color: _C.muted,
+                              if (record == null)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        const TextSpan(
+                                          text: 'Keperluan: ',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w400,
+                                            color: _C.muted,
+                                          ),
                                         ),
-                                      ),
-                                      TextSpan(
-                                        text: detail.purpose,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          color: _C.ink,
+                                        TextSpan(
+                                          text: detail.purpose,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            color: _C.ink,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
+                                    style: const TextStyle(fontSize: 14.5),
                                   ),
-                                  style: const TextStyle(fontSize: 14.5),
                                 ),
-                              ),
                             ],
                           ),
                         ),

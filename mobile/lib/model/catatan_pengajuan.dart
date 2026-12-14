@@ -1,5 +1,49 @@
 // Penjelasan edukatif: Model data aplikasi; class di sini membawa nilai yang dipakai layar dan repository.
 
+class ApprovalStage {
+  const ApprovalStage({required this.stage, required this.status});
+
+  final String stage;
+  final String status;
+
+  factory ApprovalStage.fromJson(Map value) {
+    final stage = value['stage'];
+    final status = value['status'];
+    const validStages = {'Penanggung Jawab', 'PIC', 'Admin SBUM'};
+    const validStatuses = {
+      'menunggu',
+      'disetujui',
+      'ditolak',
+      'belum_diketahui',
+    };
+
+    if (stage is! String ||
+        !validStages.contains(stage) ||
+        status is! String ||
+        !validStatuses.contains(status)) {
+      throw const FormatException('Tahap persetujuan riwayat tidak valid.');
+    }
+
+    return ApprovalStage(stage: stage, status: status);
+  }
+}
+
+List<ApprovalStage> parseApprovalStages(Object? value) {
+  if (value == null) return const [];
+  if (value is! List) {
+    throw const FormatException('Tahap persetujuan riwayat tidak valid.');
+  }
+
+  return value
+      .map((item) {
+        if (item is! Map) {
+          throw const FormatException('Tahap persetujuan riwayat tidak valid.');
+        }
+        return ApprovalStage.fromJson(item);
+      })
+      .toList(growable: false);
+}
+
 /// Keterangan kelas: RequestRecord adalah model sederhana untuk membawa data antar lapisan aplikasi.
 class RequestRecord {
   const RequestRecord({
@@ -10,6 +54,15 @@ class RequestRecord {
     required this.status,
     required this.isRoom,
     this.reason,
+    this.quantity,
+    this.roomImageUrl,
+    this.capacity,
+    this.location,
+    this.facilities,
+    this.roomPicName,
+    this.roomPicPhone,
+    this.approvalStages = const [],
+    this.rejectedBy,
   });
 
   final String id;
@@ -19,6 +72,15 @@ class RequestRecord {
   final String status;
   final bool isRoom;
   final String? reason;
+  final int? quantity;
+  final String? roomImageUrl;
+  final int? capacity;
+  final String? location;
+  final List<String>? facilities;
+  final String? roomPicName;
+  final String? roomPicPhone;
+  final List<ApprovalStage> approvalStages;
+  final String? rejectedBy;
 
   RequestRecord copyWith({
     String? id,
@@ -28,6 +90,15 @@ class RequestRecord {
     String? status,
     bool? isRoom,
     String? reason,
+    int? quantity,
+    String? roomImageUrl,
+    int? capacity,
+    String? location,
+    List<String>? facilities,
+    String? roomPicName,
+    String? roomPicPhone,
+    List<ApprovalStage>? approvalStages,
+    String? rejectedBy,
   }) {
     return RequestRecord(
       id: id ?? this.id,
@@ -37,6 +108,15 @@ class RequestRecord {
       status: status ?? this.status,
       isRoom: isRoom ?? this.isRoom,
       reason: reason ?? this.reason,
+      quantity: quantity ?? this.quantity,
+      roomImageUrl: roomImageUrl ?? this.roomImageUrl,
+      capacity: capacity ?? this.capacity,
+      location: location ?? this.location,
+      facilities: facilities ?? this.facilities,
+      roomPicName: roomPicName ?? this.roomPicName,
+      roomPicPhone: roomPicPhone ?? this.roomPicPhone,
+      approvalStages: approvalStages ?? this.approvalStages,
+      rejectedBy: rejectedBy ?? this.rejectedBy,
     );
   }
 }

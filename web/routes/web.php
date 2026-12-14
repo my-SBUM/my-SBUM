@@ -5,6 +5,9 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KepalaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RuanganController;
+use App\Http\Controllers\Admin\KalenderController;
+use App\Http\Controllers\Admin\KelolaPeralatanController;
+use App\Http\Controllers\PenanggungJawab\PersetujuanController;
 
 /*
 |--------------------------------------------------------------------------
@@ -32,6 +35,12 @@ Route::post('/login', [AuthController::class, 'loginStore'])->name('login.store'
 // Route Terproteksi (Wajib Login)
 Route::middleware(['auth'])->group(function () {
 
+    // Endpoint API JSON Data Kalender (Digunakan bersama oleh Kepala & Admin)
+    Route::get('/kalender/events', [KalenderController::class, 'getEvents'])->name('kalender.events');
+
+    // Endpoint Aksi Persetujuan (Setujui / Tolak Peminjaman)
+    Route::post('/persetujuan/update-status', [PersetujuanController::class, 'updateStatus'])->name('persetujuan.update');
+
     // 1. Kelompok Route Role Penanggung Jawab (PJ)
     Route::prefix('pj')->group(function () {
         Route::get('/dashboard', function () {
@@ -46,9 +55,7 @@ Route::middleware(['auth'])->group(function () {
             return view('pj.peralatan');
         })->name('peralatan.pj');
 
-        Route::get('/persetujuan', function () {
-            return view('pj.persetujuan');
-        })->name('persetujuan.pj');
+        Route::get('/persetujuan', [PersetujuanController::class, 'indexPj'])->name('persetujuan.pj');
 
         Route::get('/riwayat', function () {
             return view('pj.riwayat');
@@ -69,9 +76,7 @@ Route::middleware(['auth'])->group(function () {
             return view('pic.peralatan');
         })->name('peralatan.pic');
 
-        Route::get('/persetujuan', function () {
-            return view('pic.persetujuan');
-        })->name('persetujuan.pic');
+        Route::get('/persetujuan', [PersetujuanController::class, 'indexPic'])->name('persetujuan.pic');
 
         Route::get('/riwayat', function () {
             return view('pic.riwayat');
@@ -92,13 +97,9 @@ Route::middleware(['auth'])->group(function () {
             return view('kepala.dashboard');
         })->name('kepala.dashboard');
 
-        Route::get('/persetujuan', function () {
-            return view('kepala.persetujuan');
-        })->name('persetujuan.kepala');
+        Route::get('/persetujuan', [PersetujuanController::class, 'indexKepala'])->name('persetujuan.kepala');
 
-        Route::get('/kalender', function () {
-            return view('kepala.kalender');
-        })->name('kalender.kepala');
+        Route::get('/kalender', [KalenderController::class, 'indexKepala'])->name('kalender.kepala');
 
         // Route Kelola Admin
         Route::get('/kelola-admin', [KepalaController::class, 'indexAdmin'])->name('admin.kepala');
@@ -112,22 +113,21 @@ Route::middleware(['auth'])->group(function () {
             return view('admin.dashboard');
         })->name('admin.dashboard');
 
-        Route::get('/persetujuan', function () {
-            return view('admin.persetujuan');
-        })->name('persetujuan.admin');
+        Route::get('/persetujuan', [PersetujuanController::class, 'indexAdmin'])->name('persetujuan.admin');
 
         // Kelola Ruangan Admin (Terhubung ke RuanganController)
         Route::get('/kelola-ruangan', [RuanganController::class, 'index'])->name('kelola.ruangan.admin');
         Route::post('/kelola-ruangan/store', [RuanganController::class, 'store'])->name('kelola.ruangan.store');
+        Route::put('/kelola-ruangan/{id}', [RuanganController::class, 'update'])->name('kelola.ruangan.update');
         Route::delete('/kelola-ruangan/{id}', [RuanganController::class, 'destroy'])->name('kelola.ruangan.destroy');
 
-        Route::get('/kelola-peralatan', function () {
-            return view('admin.kelola-peralatan');
-        })->name('kelola.peralatan.admin');
+        // Kelola Peralatan Admin (Terhubung ke KelolaPeralatanController)
+        Route::get('/kelola-peralatan', [KelolaPeralatanController::class, 'index'])->name('kelola.peralatan.admin');
+        Route::post('/kelola-peralatan/store', [KelolaPeralatanController::class, 'store'])->name('kelola.peralatan.store');
+        Route::put('/kelola-peralatan/{id}', [KelolaPeralatanController::class, 'update'])->name('kelola.peralatan.update');
+        Route::delete('/kelola-peralatan/{id}', [KelolaPeralatanController::class, 'destroy'])->name('kelola.peralatan.destroy');
 
-        Route::get('/kalender', function () {
-            return view('admin.kalender');
-        })->name('kalender.admin');
+        Route::get('/kalender', [KalenderController::class, 'indexAdmin'])->name('kalender.admin');
     });
 
     // Route Manajemen Profil Akun

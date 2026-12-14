@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:my_sbum/komponen/gambar_aplikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
-import 'package:my_sbum/data/layanan/layanan_aplikasi_simulasi.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_peralatan_api.dart';
 import 'package:my_sbum/model/peralatan.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
@@ -29,19 +29,309 @@ class _KonfirmasiPengajuanPeralatanScreenState
   static const String _gambarCadangan =
       'assets/images/foto_lokal_01_0574d1235e.jpg';
 
+  final _requestDataSource = const ApiEquipmentRequestDataSource();
   bool _isSubmitting = false;
+
+  Future<void> _tampilkanDialogKonfirmasi(String namaPeralatan) async {
+    bool setujuAturan = false;
+
+    final bool? lanjutkan = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header Icon + Judul
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.help_outline_rounded,
+                            color: Color(0xFF15803D),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Konfirmasi Peminjaman',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: _ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Pertanyaan Konfirmasi
+                    Text(
+                      'Apakah Anda yakin ingin mengajukan peminjaman peralatan "$namaPeralatan"?',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                        height: 1.4,
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Kotak Catatan Peringatan Kuning
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEFCE8),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFFDE68A),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: Color(0xFFB45309),
+                            size: 20,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Catatan: Peminjam wajib menjaga peralatan yang dipinjam agar tetap dalam kondisi baik, lengkap, dan mengembalikannya tepat waktu sesuai jadwal. Apabila terjadi kerusakan atau kehilangan akibat kelalaian, peminjam akan dikenakan sanksi sesuai peraturan yang berlaku.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF92400E),
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Kotak Checkbox Persetujuan
+                    InkWell(
+                      onTap: () {
+                        setDialogState(() {
+                          setujuAturan = !setujuAturan;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: setujuAturan
+                                ? const Color(0xFF86EFAC)
+                                : const Color(0xFFE2E8F0),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: Checkbox(
+                                value: setujuAturan,
+                                activeColor: _green,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                side: const BorderSide(
+                                  color: Color(0xFF475569),
+                                  width: 1.8,
+                                ),
+                                onChanged: (val) {
+                                  setDialogState(() {
+                                    setujuAturan = val ?? false;
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'Saya telah membaca, memahami, dan bersedia mematuhi seluruh catatan serta aturan peminjaman di atas.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _ink,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Tombol Batal & Ya, Ajukan
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 46,
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
+                                  width: 1.3,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: const Text(
+                                'Batal',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SizedBox(
+                            height: 46,
+                            child: ElevatedButton(
+                              onPressed: setujuAturan
+                                  ? () => Navigator.pop(dialogContext, true)
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _green,
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: const Color(
+                                  0xFFCBD5E1,
+                                ),
+                                disabledForegroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: const Text(
+                                'Ya, Ajukan',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (lanjutkan == true) {
+      await _submit();
+    }
+  }
 
   Future<void> _submit() async {
     setState(() => _isSubmitting = true);
     try {
-      await const MockAppService().submitRequest();
+      final arguments = ModalRoute.of(context)?.settings.arguments;
+      if (arguments is! Map) {
+        throw const EquipmentRequestException(
+          'Data pengajuan peralatan tidak ditemukan.',
+        );
+      }
+
+      final equipment = arguments['peralatan'];
+      final equipmentId = equipment is Peralatan
+          ? equipment.idAlat
+          : equipment is Map
+          ? _integerValue(equipment['id_alat'])
+          : null;
+      final responsibleId = arguments['penanggungJawabId']?.toString();
+      final activity = arguments['kegiatan']?.toString().trim();
+      final date = _tanggalApi(arguments['tanggal']?.toString());
+      final startTime = arguments['jamMulai']?.toString();
+      final endTime = arguments['jamSelesai']?.toString();
+      final quantity = _quantityValue(arguments['jumlahUnit']);
+
+      if (equipmentId == null ||
+          responsibleId == null ||
+          responsibleId.isEmpty ||
+          activity == null ||
+          activity.isEmpty ||
+          startTime == null ||
+          endTime == null ||
+          quantity == null) {
+        throw const EquipmentRequestException(
+          'Data pengajuan peralatan belum lengkap. Kembali ke formulir dan periksa kembali.',
+        );
+      }
+
+      await _requestDataSource.submit(
+        equipmentId: equipmentId,
+        responsibleIdNumber: responsibleId,
+        activity: activity,
+        date: date,
+        startTime: startTime,
+        endTime: endTime,
+        quantity: quantity,
+        notes: arguments['keterangan']?.toString(),
+      );
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(
         context,
         AppRoutes.pengajuanBerhasil,
         (route) => false,
       );
-    } catch (error) {
+    } on EquipmentRequestException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Pengajuan gagal dikirim: $error')),
@@ -49,6 +339,38 @@ class _KonfirmasiPengajuanPeralatanScreenState
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  int? _integerValue(Object? value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  int? _quantityValue(Object? value) {
+    if (value is int) return value;
+    final match = RegExp(r'^\s*(\d+)').firstMatch(value?.toString() ?? '');
+    return int.tryParse(match?.group(1) ?? '');
+  }
+
+  String _tanggalApi(String? value) {
+    final parts = value?.split('/');
+    if (parts == null || parts.length != 3) {
+      throw const EquipmentRequestException('Tanggal peminjaman tidak valid.');
+    }
+
+    final day = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final year = int.tryParse(parts[2]);
+    if (day == null || month == null || year == null) {
+      throw const EquipmentRequestException('Tanggal peminjaman tidak valid.');
+    }
+    final date = DateTime(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      throw const EquipmentRequestException('Tanggal peminjaman tidak valid.');
+    }
+    return '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
   }
 
   String _teks(Map data, String key) {
@@ -238,7 +560,7 @@ class _KonfirmasiPengajuanPeralatanScreenState
                         const SizedBox(height: 12),
                         _infoCard('Durasi', durasi),
                         const SizedBox(height: 12),
-                        _infoCard('Jumlah unit', _teks(data, 'jumlahUnit')),
+                        _infoCard('Jumlah Stok', _teks(data, 'jumlahUnit')),
 
                         const SizedBox(height: 32),
 
@@ -281,7 +603,9 @@ class _KonfirmasiPengajuanPeralatanScreenState
                               child: SizedBox(
                                 height: 52,
                                 child: ElevatedButton.icon(
-                                  onPressed: _isSubmitting ? null : _submit,
+                                  onPressed: _isSubmitting
+                                      ? null
+                                      : () => _tampilkanDialogKonfirmasi(nama),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: _green,
                                     foregroundColor: Colors.white,

@@ -19,6 +19,11 @@ class MobileRoomCatalogTest extends TestCase
             $table->id('id_gedung');
             $table->string('name_gedung');
         });
+        Schema::create('users', function (Blueprint $table): void {
+            $table->unsignedBigInteger('id_number')->primary();
+            $table->string('name');
+            $table->string('phone_number')->nullable();
+        });
         Schema::create('ruangans', function (Blueprint $table): void {
             $table->id('id_ruangan');
             $table->string('kode_ruangan');
@@ -40,6 +45,11 @@ class MobileRoomCatalogTest extends TestCase
         });
 
         DB::table('gedungs')->insert(['id_gedung' => 1, 'name_gedung' => 'Gedung A']);
+        DB::table('users')->insert([
+            'id_number' => 12345,
+            'name' => 'PIC Ruangan',
+            'phone_number' => '081234567890',
+        ]);
         DB::table('ruangans')->insert([
             'id_ruangan' => 1,
             'kode_ruangan' => 'A-201',
@@ -68,6 +78,10 @@ class MobileRoomCatalogTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', 1)
             ->assertJsonPath('data.0.name', 'Ruang Seminar')
+            ->assertJsonPath('data.0.room_code', 'A-201')
+            ->assertJsonPath('data.0.description', 'Untuk seminar')
+            ->assertJsonPath('data.0.pic_name', 'PIC Ruangan')
+            ->assertJsonPath('data.0.pic_phone', '081234567890')
             ->assertJsonPath('data.0.building', 'Gedung A')
             ->assertJsonPath('data.0.floor', 2)
             ->assertJsonPath('data.0.location', 'Gedung A Lt. 2')

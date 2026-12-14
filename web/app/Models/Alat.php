@@ -16,8 +16,16 @@ class Alat extends Model
         'kode_alat',
         'name_alat',
         'deskripsi_alat',
+        'stok',
+        'jumlah_unit',
+        'lokasi_penyimpanan',
         'status_alat',
         'id_number_pic',
         'path_foto',
     ];
+
+    public function pic()
+    {
+        return $this->belongsTo(User::class, 'id_number_pic', 'id_number');
+    }
 }

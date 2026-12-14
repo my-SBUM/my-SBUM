@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_pengajuan.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_peralatan_api.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_ruangan_api.dart';
 import 'package:my_sbum/fitur/aksi/layar_pembatalan_pengajuan.dart';
 import 'package:my_sbum/model/catatan_pengajuan.dart';
 import 'package:my_sbum/komponen/bilah_atas_aplikasi.dart';
@@ -12,7 +14,9 @@ import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 
 /// Keterangan kelas: RiwayatScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class RiwayatScreen extends StatefulWidget {
-  const RiwayatScreen({super.key});
+  const RiwayatScreen({super.key, this.historyLoader});
+
+  final Future<List<RequestRecord>> Function()? historyLoader;
 
   @override
   State<RiwayatScreen> createState() => _RiwayatScreenState();
@@ -22,6 +26,10 @@ class RiwayatScreen extends StatefulWidget {
 class _RiwayatScreenState extends State<RiwayatScreen> {
   int _selectedFilterIndex = 0;
   String _searchQuery = '';
+  bool _isLoadingHistory = true;
+  String? _historyError;
+  String? _partialHistoryError;
+  List<RequestRecord> _riwayatList = const [];
 
   // Warna Tema
   static const Color primaryGreen = Color(0xFF0A6332);
@@ -32,8 +40,104 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   static const Color borderColor = Color(0xFFE2E8F0);
 
   final _repository = const RequestRepositoryImpl();
+  final _historyDataSource = const ApiRoomRequestDataSource();
+  final _equipmentHistoryDataSource = const ApiEquipmentRequestDataSource();
   late final List<String> _filters = _repository.getStatuses();
-  late final List<RequestRecord> _riwayatList = _repository.getAll();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  /// Menghapus kode ruangan di dalam kurung, misal: "Batam Center (A4)" -> "Batam Center"
+  String _cleanRoomTitle(String rawTitle) {
+    final cleaned = rawTitle.replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '').trim();
+    return cleaned.isNotEmpty ? cleaned : rawTitle.trim();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() {
+      _isLoadingHistory = true;
+      _historyError = null;
+    });
+
+    try {
+      final result = widget.historyLoader != null
+          ? _HistoryLoadResult(await widget.historyLoader!())
+          : await _loadAllRequests();
+      if (!mounted) return;
+      setState(() {
+        _riwayatList = result.records;
+        _partialHistoryError = result.error;
+        _historyError = null;
+        _isLoadingHistory = false;
+      });
+    } on RoomRequestException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _historyError = error.message;
+        _partialHistoryError = null;
+        _isLoadingHistory = false;
+      });
+    } on EquipmentRequestException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _historyError = error.message;
+        _partialHistoryError = null;
+        _isLoadingHistory = false;
+      });
+    }
+  }
+
+  Future<_HistoryLoadResult> _loadAllRequests() async {
+    final results = await Future.wait([
+      _loadRoomRequests(),
+      _loadEquipmentRequests(),
+    ]);
+    final requests = results.expand((result) => result.records).toList();
+    final errors = results
+        .where((result) => result.error != null)
+        .map((result) => result.error!)
+        .toList();
+
+    if (requests.isEmpty && errors.isNotEmpty) {
+      throw RoomRequestException(errors.join('\n'));
+    }
+
+    requests.sort(
+      (a, b) => _historySequence(b.id).compareTo(_historySequence(a.id)),
+    );
+    return _HistoryLoadResult(
+      requests,
+      error: errors.isEmpty
+          ? null
+          : 'Sebagian riwayat gagal dimuat: ${errors.join(' ')}',
+    );
+  }
+
+  Future<_HistorySourceResult> _loadRoomRequests() async {
+    try {
+      return _HistorySourceResult(await _historyDataSource.getMyRoomRequests());
+    } on RoomRequestException catch (error) {
+      return _HistorySourceResult(const [], error: 'Ruangan: ${error.message}');
+    }
+  }
+
+  Future<_HistorySourceResult> _loadEquipmentRequests() async {
+    try {
+      return _HistorySourceResult(
+        await _equipmentHistoryDataSource.getMyEquipmentRequests(),
+      );
+    } on EquipmentRequestException catch (error) {
+      return _HistorySourceResult(
+        const [],
+        error: 'Peralatan: ${error.message}',
+      );
+    }
+  }
+
+  int _historySequence(String id) => int.tryParse(id.split('-').last) ?? 0;
 
   // LOGIKA FILTER
   List<RequestRecord> get _filteredRiwayat {
@@ -49,7 +153,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   bool _matchesSearch(RequestRecord item) {
     final query = _searchQuery.trim().toLowerCase();
     return query.isEmpty ||
-        item.title.toLowerCase().contains(query) ||
+        _cleanRoomTitle(item.title).toLowerCase().contains(query) ||
         item.pic.toLowerCase().contains(query) ||
         item.id.toLowerCase().contains(query) ||
         item.status.toLowerCase().contains(query);
@@ -72,7 +176,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     });
   }
 
-  void _openHistoryDetail(RequestRecord record) {
+  Future<void> _openHistoryDetail(RequestRecord record) async {
     final route = switch (record.status) {
       'Menunggu' => AppRoutes.riwayatMenunggu,
       'Diterima' => AppRoutes.riwayatDiterima,
@@ -81,7 +185,16 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     };
     if (route == null) return;
 
-    Navigator.pushNamed(context, route, arguments: record);
+    final canceled = await Navigator.pushNamed<dynamic>(
+      context,
+      route,
+      arguments: record,
+    );
+    if (canceled == true && mounted) {
+      setState(() {
+        _riwayatList.removeWhere((item) => item.id == record.id);
+      });
+    }
   }
 
   @override
@@ -113,7 +226,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                   ),
                   const SizedBox(height: 5),
                   const Text(
-                    'Riwayat peminjaman ruang dan peralatan',
+                    'Riwayat peminjaman ruangan dan peralatan',
                     style: TextStyle(
                       fontSize: 13,
                       color: textGrey,
@@ -149,7 +262,8 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                           color: textGrey,
                           size: 22,
                         ),
-                        hintText: 'Cari ruangan, peralatan, atau PIC...',
+                        hintText:
+                            'Cari ruangan, kegiatan, atau penanggung jawab...',
                         hintStyle: TextStyle(
                           color: textGrey,
                           fontSize: 13,
@@ -326,16 +440,36 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                     duration: const Duration(milliseconds: 300),
                     switchInCurve: Curves.easeOut,
                     switchOutCurve: Curves.easeIn,
-                    child: displayedRiwayat.isEmpty
-                        ? _buildEmptyState()
-                        : ListView.builder(
-                            key: ValueKey(_selectedFilterIndex),
-                            physics: const NeverScrollableScrollPhysics(),
-                            shrinkWrap: true,
-                            itemCount: displayedRiwayat.length,
-                            itemBuilder: (context, index) {
-                              return _buildHistoryCard(displayedRiwayat[index]);
-                            },
+                    child: _isLoadingHistory
+                        ? const Padding(
+                            key: ValueKey('history-loading'),
+                            padding: EdgeInsets.symmetric(vertical: 40),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : _historyError != null
+                        ? _buildErrorState()
+                        : Column(
+                            key: ValueKey(
+                              'history-results-$_selectedFilterIndex',
+                            ),
+                            children: [
+                              if (_partialHistoryError != null)
+                                _buildPartialErrorState(),
+                              if (displayedRiwayat.isEmpty)
+                                _buildEmptyState()
+                              else
+                                ListView.builder(
+                                  key: ValueKey(_selectedFilterIndex),
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  itemCount: displayedRiwayat.length,
+                                  itemBuilder: (context, index) {
+                                    return _buildHistoryCard(
+                                      displayedRiwayat[index],
+                                    );
+                                  },
+                                ),
+                            ],
                           ),
                   ),
                   const SizedBox(height: 20),
@@ -401,6 +535,67 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     );
   }
 
+  Widget _buildErrorState() {
+    return Container(
+      key: const ValueKey('history-error'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 40, color: textGrey),
+          const SizedBox(height: 12),
+          Text(
+            'Riwayat gagal dimuat: $_historyError',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: textGrey, fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton(
+            onPressed: _loadHistory,
+            child: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPartialErrorState() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 20,
+            color: Color(0xFFB45309),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _partialHistoryError!,
+              style: const TextStyle(color: Color(0xFF92400E), fontSize: 12),
+            ),
+          ),
+          TextButton(onPressed: _loadHistory, child: const Text('Muat ulang')),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHistoryCard(RequestRecord data) {
     Color statusColor;
     Color statusBgColor;
@@ -417,6 +612,14 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
         Icons.check_circle_outline,
         size: 14,
         color: Color(0xFF059669),
+      );
+    } else if (data.status == 'Dibatalkan') {
+      statusColor = const Color(0xFF64748B);
+      statusBgColor = const Color(0xFFE2E8F0);
+      statusIcon = const Icon(
+        Icons.block_outlined,
+        size: 14,
+        color: Color(0xFF64748B),
       );
     } else {
       statusColor = const Color(0xFFDC2626);
@@ -493,7 +696,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                data.title,
+                                _cleanRoomTitle(data.title),
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -648,14 +851,12 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                                 final canceled = await CancelRequestDialog.show(
                                   context,
                                   requestId: data.id,
+                                  isRoomRequest: data.isRoom,
                                 );
                                 if (canceled && mounted) {
                                   setState(() {
-                                    final recordIndex = _riwayatList.indexWhere(
+                                    _riwayatList.removeWhere(
                                       (record) => record.id == data.id,
-                                    );
-                                    _riwayatList[recordIndex] = data.copyWith(
-                                      status: 'Dibatalkan',
                                     );
                                   });
                                 }
@@ -785,4 +986,18 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       ),
     );
   }
+}
+
+class _HistoryLoadResult {
+  const _HistoryLoadResult(this.records, {this.error});
+
+  final List<RequestRecord> records;
+  final String? error;
+}
+
+class _HistorySourceResult {
+  const _HistorySourceResult(this.records, {this.error});
+
+  final List<RequestRecord> records;
+  final String? error;
 }

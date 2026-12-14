@@ -13,8 +13,10 @@ class MobileRuanganController extends Controller
     {
         $ruangans = Ruangan::query()
             ->leftJoin('gedungs', 'gedungs.id_gedung', '=', 'ruangans.id_gedung')
+            ->leftJoin('users', 'users.id_number', '=', 'ruangans.id_number')
             ->select([
                 'ruangans.id_ruangan',
+                'ruangans.kode_ruangan',
                 'ruangans.name_ruangan',
                 'ruangans.kapasitas',
                 'ruangans.deskripsi_ruangan',
@@ -22,6 +24,8 @@ class MobileRuanganController extends Controller
                 'ruangans.id_gedung',
                 'ruangans.nomor_lantai',
                 'gedungs.name_gedung',
+                'users.name as pic_user_name',
+                'users.phone_number as pic_phone',
             ])
             ->selectRaw('CASE WHEN LENGTH(ruangans.path_foto) > 0 THEN 1 ELSE 0 END AS has_photo')
             ->with('fasilitasRelasi')
@@ -32,6 +36,10 @@ class MobileRuanganController extends Controller
             'data' => $ruangans->map(fn (Ruangan $ruangan) => [
                 'id' => $ruangan->id_ruangan,
                 'name' => $ruangan->name_ruangan,
+                'room_code' => $ruangan->kode_ruangan,
+                'description' => $ruangan->deskripsi_teks,
+                'pic_name' => $ruangan->pic_user_name ?? $ruangan->pic_name,
+                'pic_phone' => $ruangan->pic_phone,
                 'building' => $ruangan->name_gedung,
                 'floor' => $ruangan->nomor_lantai === null ? null : (int) $ruangan->nomor_lantai,
                 'location' => $ruangan->lokasi_teks,

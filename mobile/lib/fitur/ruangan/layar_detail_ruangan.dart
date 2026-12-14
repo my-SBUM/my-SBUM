@@ -29,8 +29,6 @@ class AppColors {
 }
 
 /// ---------------------------------------------------------------------------
-/// ---------------------------------------------------------------------------
-/// ---------------------------------------------------------------------------
 /// Halaman Detail Ruangan
 /// ---------------------------------------------------------------------------
 /// Keterangan kelas: RuanganDetailScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
@@ -58,6 +56,10 @@ class RuanganDetailScreen extends StatelessWidget {
       imageUrl: selected.gambar ?? '',
       available: selected.tersedia && !selected.dalamPerawatan,
       inMaintenance: selected.dalamPerawatan,
+      roomCode: selected.kodeRuangan,
+      picName: selected.namaPic,
+      picPhone: selected.nomorHpPic,
+      description: selected.deskripsi,
     );
   }
 
@@ -326,6 +328,12 @@ class _InfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _InfoRow(
+            icon: Icons.qr_code_rounded,
+            label: 'Kode Ruangan',
+            value: room.roomCode ?? '-',
+          ),
+          const _InfoDivider(),
+          _InfoRow(
             icon: Icons.people_outline_rounded,
             label: 'Kapasitas',
             value: '${room.capacity} Orang',
@@ -337,15 +345,25 @@ class _InfoCard extends StatelessWidget {
             value: room.location,
           ),
           const _InfoDivider(),
-          Row(
+          _InfoRow(
+            icon: Icons.badge_outlined,
+            label: 'Nama PIC',
+            value: room.picName ?? '-',
+          ),
+          const _InfoDivider(),
+          _InfoRow(
+            icon: Icons.phone_outlined,
+            label: 'No. HP PIC',
+            value: room.picPhone ?? '-',
+          ),
+          const _InfoDivider(),
+          _InfoDescription(value: room.description),
+          const _InfoDivider(),
+          const Row(
             children: [
-              const Icon(
-                Icons.checklist_rounded,
-                size: 22,
-                color: AppColors.green,
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
+              Icon(Icons.checklist_rounded, size: 22, color: AppColors.green),
+              SizedBox(width: 12),
+              Expanded(
                 child: Text(
                   'Fasilitas Ruangan',
                   style: TextStyle(
@@ -371,6 +389,46 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
+class _InfoDescription extends StatelessWidget {
+  const _InfoDescription({required this.value});
+
+  final String? value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.description_outlined, size: 22, color: AppColors.green),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Deskripsi Ruangan',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.muted,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          value == null || value!.isEmpty ? '-' : value!,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: AppColors.ink,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Keterangan kelas: _InfoRow adalah widget/helper internal untuk menyusun bagian kecil UI atau state.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
@@ -385,31 +443,56 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 22, color: AppColors.green),
-        const SizedBox(width: 12),
-        Text(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final labelText = Text(
           label,
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w400,
             color: AppColors.muted,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
-            ),
+        );
+        final valueText = Text(
+          value,
+          textAlign: TextAlign.end,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
           ),
-        ),
-      ],
+        );
+
+        if (constraints.maxWidth < 300) {
+          return Row(
+            children: [
+              Icon(icon, size: 22, color: AppColors.green),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    labelText,
+                    const SizedBox(height: 4),
+                    Align(alignment: Alignment.centerRight, child: valueText),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 22, color: AppColors.green),
+            const SizedBox(width: 12),
+            Expanded(flex: 4, child: labelText),
+            const SizedBox(width: 12),
+            Expanded(flex: 5, child: valueText),
+          ],
+        );
+      },
     );
   }
 }

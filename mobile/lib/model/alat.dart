@@ -11,6 +11,10 @@ class Equipment {
   final String notice;
   final String imageUrl;
   final bool available;
+  final int? quantity;
+  final String? picName;
+  final String? picPhone;
+  final String? description;
 
   const Equipment({
     required this.name,
@@ -22,5 +26,9 @@ class Equipment {
     required this.notice,
     required this.imageUrl,
     required this.available,
+    this.quantity,
+    this.picName,
+    this.picPhone,
+    this.description,
   });
 }

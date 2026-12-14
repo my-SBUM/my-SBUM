@@ -2,6 +2,7 @@
 
 /// Keterangan kelas: Ruangan adalah class/widget utama yang menyediakan tanggung jawab sesuai file ini.
 class Ruangan {
+  final int? idRuangan;
   final String nama;
   final String lokasi;
   final String? gedung;
@@ -12,8 +13,13 @@ class Ruangan {
   final List<String> fasilitas;
   final bool dalamPerawatan;
   final String? ringkasanFasilitas;
+  final String? kodeRuangan;
+  final String? namaPic;
+  final String? nomorHpPic;
+  final String? deskripsi;
 
   const Ruangan({
+    this.idRuangan,
     required this.nama,
     required this.lokasi,
     this.gedung,
@@ -24,9 +30,14 @@ class Ruangan {
     this.fasilitas = const [],
     this.dalamPerawatan = false,
     this.ringkasanFasilitas,
+    this.kodeRuangan,
+    this.namaPic,
+    this.nomorHpPic,
+    this.deskripsi,
   });
 
   factory Ruangan.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
     final nama = json['name'];
     final lokasi = json['location'];
     final status = json['status'];
@@ -35,14 +46,23 @@ class Ruangan {
     final building = json['building'];
     final image = json['image_url'];
     final rawFacilities = json['facilities'];
+    final roomCode = json['room_code'];
+    final picName = json['pic_name'];
+    final picPhone = json['pic_phone'];
+    final description = json['description'];
 
-    if (nama is! String ||
+    if ((id != null && id is! int) ||
+        nama is! String ||
         lokasi is! String ||
         status is! String ||
         capacity is! int ||
         (floor != null && floor is! int) ||
         (building != null && building is! String) ||
         (image != null && image is! String) ||
+        (roomCode != null && roomCode is! String) ||
+        (picName != null && picName is! String) ||
+        (picPhone != null && picPhone is! String) ||
+        (description != null && description is! String) ||
         rawFacilities is! List ||
         rawFacilities.any((item) => item is! String)) {
       throw const FormatException('Data ruangan tidak valid.');
@@ -55,6 +75,7 @@ class Ruangan {
     ].join(' • ');
 
     return Ruangan(
+      idRuangan: id as int?,
       nama: nama,
       lokasi: lokasi,
       gedung: building as String?,
@@ -65,6 +86,10 @@ class Ruangan {
       fasilitas: facilities,
       dalamPerawatan: status == 'maintenance',
       ringkasanFasilitas: ringkasan.isEmpty ? null : ringkasan,
+      kodeRuangan: roomCode as String?,
+      namaPic: picName as String?,
+      nomorHpPic: picPhone as String?,
+      deskripsi: description as String?,
     );
   }
 

@@ -11,6 +11,10 @@ class Room {
   final String imageUrl;
   final bool available;
   final bool inMaintenance;
+  final String? roomCode;
+  final String? picName;
+  final String? picPhone;
+  final String? description;
 
   const Room({
     required this.name,
@@ -22,6 +26,10 @@ class Room {
     required this.imageUrl,
     required this.available,
     this.inMaintenance = false,
+    this.roomCode,
+    this.picName,
+    this.picPhone,
+    this.description,
   });
 }
 

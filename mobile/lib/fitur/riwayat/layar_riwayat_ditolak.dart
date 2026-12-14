@@ -8,6 +8,7 @@ import 'package:my_sbum/model/catatan_pengajuan.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
+import 'package:my_sbum/komponen/kartu_tahap_persetujuan.dart';
 
 /// Keterangan kelas: _C adalah widget/helper internal untuk menyusun bagian kecil UI atau state.
 class _C {
@@ -37,9 +38,31 @@ class DitolakScreen extends StatelessWidget {
     // ID dan alasan diambil dari record yang diklik (jika ada).
     final detail = const RequestRepositoryImpl().getSampleStatusDetail();
     final displayId = record?.id ?? detail.displayId;
+    final title = record?.title ?? detail.title;
+    final building = record == null
+        ? detail.building
+        : record!.isRoom
+        ? 'Peminjaman ruangan'
+        : 'Peminjaman peralatan';
+    final requestDate = record?.date ?? detail.date;
+    final requestPic = record?.pic;
+    final imageUrl = record == null
+        ? detail.imageUrl
+        : record!.roomImageUrl ?? '';
+    final capacity = record == null
+        ? detail.capacity
+        : record!.capacity != null && record!.capacity! > 0
+        ? '${record!.capacity} Orang'
+        : 'Belum tersedia';
+    final location = record == null
+        ? detail.location
+        : record!.location ?? 'Belum tersedia';
+    final facilities = record == null
+        ? detail.facilities
+        : record!.facilities ?? const <String>[];
     final reason = (record?.reason != null && record!.reason!.isNotEmpty)
         ? record!.reason!
-        : 'Jadwal Bentrok dengan kelas reguler.';
+        : 'Alasan penolakan belum tersedia.';
 
     return AppScaffold(
       showBackground: true,
@@ -51,7 +74,11 @@ class DitolakScreen extends StatelessWidget {
             bottom: false,
             child: Column(
               children: [
-                const AppPageHeader(title: 'Detail Ruangan'),
+                AppPageHeader(
+                  title: record == null
+                      ? 'Detail Ruangan'
+                      : 'Detail ${record!.status}',
+                ),
                 Expanded(
                   child: Container(
                     child: Column(
@@ -67,7 +94,7 @@ class DitolakScreen extends StatelessWidget {
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(22),
                                   child: AppImage(
-                                    detail.imageUrl,
+                                    imageUrl,
                                     height: 200,
                                     width: double.infinity,
                                     fit: BoxFit.cover,
@@ -97,7 +124,7 @@ class DitolakScreen extends StatelessWidget {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            detail.title,
+                                            title,
                                             style: const TextStyle(
                                               fontSize: 26,
                                               fontWeight: FontWeight.w800,
@@ -108,7 +135,7 @@ class DitolakScreen extends StatelessWidget {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            detail.building,
+                                            building,
                                             style: const TextStyle(
                                               fontSize: 14,
                                               color: _C.muted,
@@ -202,6 +229,17 @@ class DitolakScreen extends StatelessWidget {
                                                 height: 1.3,
                                               ),
                                             ),
+                                            if (record?.rejectedBy != null) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Ditolak oleh: ${record!.rejectedBy}',
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  color: _C.red,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ],
                                             const SizedBox(height: 2),
                                             const Text(
                                               'Silakan pilih sesi waktu atau ruangan yang lain.',
@@ -218,6 +256,11 @@ class DitolakScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 20),
+
+                                if (record != null) ...[
+                                  ApprovalProgressCard(record: record!),
+                                  const SizedBox(height: 20),
+                                ],
 
                                 // Kartu ID pengajuan + sesi (warna redup)
                                 _Card(
@@ -267,7 +310,9 @@ class DitolakScreen extends StatelessWidget {
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  detail.session,
+                                                  record == null
+                                                      ? detail.session
+                                                      : requestDate,
                                                   style: const TextStyle(
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.w800,
@@ -276,7 +321,7 @@ class DitolakScreen extends StatelessWidget {
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  detail.date,
+                                                  requestDate,
                                                   style: const TextStyle(
                                                     fontSize: 14,
                                                     color: _C.label,
@@ -301,13 +346,13 @@ class DitolakScreen extends StatelessWidget {
                                       _InfoRow(
                                         icon: Icons.people_outline_rounded,
                                         label: 'Kapasitas',
-                                        value: detail.capacity,
+                                        value: capacity,
                                       ),
                                       const _CardDivider(),
                                       _InfoRow(
                                         icon: Icons.apartment_outlined,
                                         label: 'Lokasi',
-                                        value: detail.location,
+                                        value: location,
                                       ),
                                       const _CardDivider(),
                                       const Row(
@@ -336,12 +381,22 @@ class DitolakScreen extends StatelessWidget {
                                           spacing: 8,
                                           runSpacing: 8,
                                           children: [
-                                            for (final facility
-                                                in detail.facilities)
+                                            for (final facility in facilities)
                                               _FacilityChip(label: facility),
                                           ],
                                         ),
                                       ),
+                                      if (facilities.isEmpty)
+                                        const Padding(
+                                          padding: EdgeInsets.only(left: 38),
+                                          child: Text(
+                                            'Belum ada fasilitas terdaftar',
+                                            style: TextStyle(
+                                              color: _C.muted,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -380,7 +435,7 @@ class DitolakScreen extends StatelessWidget {
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  detail.borrower,
+                                                  requestPic ?? detail.borrower,
                                                   style: const TextStyle(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.w700,
@@ -388,45 +443,49 @@ class DitolakScreen extends StatelessWidget {
                                                   ),
                                                 ),
                                                 const SizedBox(height: 1),
-                                                Text(
-                                                  detail.borrowerRole,
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    color: _C.muted,
+                                                if (record == null)
+                                                  Text(
+                                                    detail.borrowerRole,
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      color: _C.muted,
+                                                    ),
                                                   ),
-                                                ),
                                               ],
                                             ),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 18),
-                                      Padding(
-                                        padding: const EdgeInsets.only(left: 2),
-                                        child: Text.rich(
-                                          TextSpan(
-                                            children: [
-                                              const TextSpan(
-                                                text: 'Keperluan: ',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w400,
-                                                  color: _C.muted,
-                                                ),
-                                              ),
-                                              TextSpan(
-                                                text: detail.purpose,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  color: _C.ink,
-                                                ),
-                                              ),
-                                            ],
+                                      if (record == null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 2,
                                           ),
-                                          style: const TextStyle(
-                                            fontSize: 14.5,
+                                          child: Text.rich(
+                                            TextSpan(
+                                              children: [
+                                                const TextSpan(
+                                                  text: 'Keperluan: ',
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w400,
+                                                    color: _C.muted,
+                                                  ),
+                                                ),
+                                                TextSpan(
+                                                  text: detail.purpose,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    color: _C.ink,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 14.5,
+                                            ),
                                           ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                 ),

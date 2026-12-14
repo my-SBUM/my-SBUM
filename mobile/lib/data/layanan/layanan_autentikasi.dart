@@ -241,6 +241,8 @@ class AuthService {
     return token;
   }
 
+  Future<String> getSessionToken() => _sessionToken();
+
   Map<String, dynamic> _profileResponse(http.Response response) {
     if (response.statusCode != 200) _throwResponseError(response);
     final body = jsonDecode(response.body);

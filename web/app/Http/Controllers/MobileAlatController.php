@@ -24,19 +24,28 @@ class MobileAlatController extends Controller
             $query->where('status_alat', $request->status);
         }
 
-        $alats = $query->orderBy('id_alat', 'asc')->get()->map(function ($item) {
+        $alats = $query
+            ->with('pic:id_number,name,phone_number')
+            ->orderBy('id_alat', 'asc')
+            ->get()
+            ->map(function ($item) {
             return [
                 'id_alat' => $item->id_alat,
                 'kode_alat' => $item->kode_alat,
                 'name_alat' => $item->name_alat,
                 'deskripsi_alat' => $item->deskripsi_alat,
+                'stok' => $item->stok,
+                'jumlah_unit' => $item->jumlah_unit,
+                'lokasi_penyimpanan' => $item->lokasi_penyimpanan,
                 'status_alat' => $item->status_alat,
                 'id_number_pic' => $item->id_number_pic,
+                'pic_name' => $item->pic?->name,
+                'pic_phone' => $item->pic?->phone_number,
                 'foto_url' => $item->path_foto
                     ? url('api/alats/' . $item->id_alat . '/image')
                     : null,
             ];
-        });
+            });
 
         return response()->json([
             'success' => true,

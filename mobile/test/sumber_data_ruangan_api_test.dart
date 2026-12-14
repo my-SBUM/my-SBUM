@@ -14,6 +14,10 @@ void main() {
             {
               "id": 8,
               "name": "Ruang Seminar",
+              "room_code": "A-201",
+              "description": "Untuk seminar",
+              "pic_name": "PIC Ruangan",
+              "pic_phone": "081234567890",
               "building": "Gedung A",
               "floor": 2,
               "location": "Gedung A Lt. 2",
@@ -33,7 +37,12 @@ void main() {
     );
 
     expect(rooms, hasLength(1));
+    expect(rooms.single.idRuangan, 8);
     expect(rooms.single.nama, 'Ruang Seminar');
+    expect(rooms.single.kodeRuangan, 'A-201');
+    expect(rooms.single.deskripsi, 'Untuk seminar');
+    expect(rooms.single.namaPic, 'PIC Ruangan');
+    expect(rooms.single.nomorHpPic, '081234567890');
     expect(rooms.single.gedung, 'Gedung A');
     expect(rooms.single.lokasi, 'Gedung A Lt. 2');
     expect(rooms.single.kapasitas, 60);

@@ -7,10 +7,33 @@ import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/fitur/aksi/layar_keluar.dart';
 import 'package:my_sbum/komponen/bilah_atas_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
+import 'package:my_sbum/data/repositori/implementasi_repositori_notifikasi.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_notifikasi_lokal.dart';
 
 /// Keterangan kelas: LainnyaScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
-class LainnyaScreen extends StatelessWidget {
+class LainnyaScreen extends StatefulWidget {
   const LainnyaScreen({super.key});
+
+  @override
+  State<LainnyaScreen> createState() => _LainnyaScreenState();
+}
+
+class _LainnyaScreenState extends State<LainnyaScreen> {
+  final _notificationRepository = const NotificationRepositoryImpl();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUnreadNotifications();
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    try {
+      await _notificationRepository.getAll();
+    } on NotificationException {
+      // Badge tetap mempertahankan nilai terakhir yang berhasil dimuat.
+    }
+  }
 
   // Warna Tema
   static const Color textDark = Color(0xFF0F172A);
@@ -87,6 +110,7 @@ class LainnyaScreen extends StatelessWidget {
                   title: 'Notifikasi',
                   iconBg: notifBg,
                   iconColor: notifIcon,
+                  showBadge: true,
                   onTap: () =>
                       Navigator.pushNamed(context, AppRoutes.notifikasi),
                 ),
@@ -118,6 +142,7 @@ class _MenuItem extends StatefulWidget {
   final Color iconBg;
   final Color iconColor;
   final Color titleColor;
+  final bool showBadge;
   final VoidCallback onTap;
 
   const _MenuItem({
@@ -127,6 +152,7 @@ class _MenuItem extends StatefulWidget {
     required this.iconColor,
     required this.onTap,
     this.titleColor = const Color(0xFF0F172A),
+    this.showBadge = false,
   });
 
   @override
@@ -157,14 +183,14 @@ class _MenuItemState extends State<_MenuItem> {
         boxShadow: _hover
             ? [
                 BoxShadow(
-                  color: accent.withOpacity(0.18),
+                  color: accent.withValues(alpha: 0.18),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
               ]
             : [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.025),
+                  color: Colors.black.withValues(alpha: 0.025),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -184,13 +210,47 @@ class _MenuItemState extends State<_MenuItem> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: widget.iconBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(widget.icon, color: widget.iconColor, size: 22),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: widget.iconBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        widget.icon,
+                        color: widget.iconColor,
+                        size: 22,
+                      ),
+                    ),
+                    if (widget.showBadge)
+                      ValueListenableBuilder<int>(
+                        valueListenable: notificationUnreadCount,
+                        builder: (context, unreadCount, _) {
+                          if (unreadCount == 0) {
+                            return const SizedBox.shrink();
+                          }
+                          return Positioned(
+                            top: -4,
+                            right: -4,
+                            child: Container(
+                              width: 11,
+                              height: 11,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDC2626),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 14),
                 Expanded(

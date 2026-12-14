@@ -2,11 +2,13 @@
 // Pemula dapat mengikuti alur dari build() ke callback interaksi, lalu melihat perubahan state atau perpindahan rute.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
-import 'package:my_sbum/data/repositori/implementasi_repositori_pengajuan.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_ruangan_api.dart';
 
 /// Keterangan kelas: IsiFoRuanganScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class IsiFoRuanganScreen extends StatefulWidget {
@@ -27,12 +29,15 @@ class IsiFoRuanganScreen extends StatefulWidget {
 
 /// Keterangan kelas: _IsiFoRuanganScreenState adalah widget/helper internal untuk menyusun bagian kecil UI atau state.
 class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
-  final _repository = const RequestRepositoryImpl();
-  late final List<String> _activities = _repository.getRoomActivities();
-  late final List<String> _responsiblePeople = _repository
-      .getResponsiblePeople();
-  String _pilihanKegiatan = 'Pilih';
-  String _pilihanPenanggungJawab = 'Pilih';
+  final _requestDataSource = const ApiRoomRequestDataSource();
+  List<PenanggungJawab> _responsiblePeople = const [];
+  final _kegiatanController = TextEditingController();
+  final _notesController = TextEditingController();
+  PlatformFile? _lampiranPdf;
+  List<int>? _lampiranPdfBytes;
+  bool _isLoadingResponsiblePeople = true;
+  String? _responsiblePeopleError;
+  String? _pilihanPenanggungJawabId;
   late String _tanggalPeminjaman;
   late int _jamMulaiHour;
   late int _jamMulaiMinute;
@@ -56,6 +61,91 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
     _jamMulaiMinute = start.$2;
     _jamSelesaiHour = end.$1;
     _jamSelesaiMinute = end.$2;
+    _loadResponsiblePeople();
+  }
+
+  @override
+  void dispose() {
+    _kegiatanController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadResponsiblePeople() async {
+    if (!_isLoadingResponsiblePeople && mounted) {
+      setState(() {
+        _isLoadingResponsiblePeople = true;
+        _responsiblePeopleError = null;
+      });
+    }
+
+    try {
+      final people = await _requestDataSource.getResponsiblePeople();
+      if (!mounted) return;
+      setState(() {
+        _responsiblePeople = people;
+        _responsiblePeopleError = null;
+        if (!_responsiblePeople.any(
+          (person) => person.idNumber == _pilihanPenanggungJawabId,
+        )) {
+          _pilihanPenanggungJawabId = null;
+        }
+      });
+    } on RoomRequestException catch (error) {
+      if (!mounted) return;
+      setState(() => _responsiblePeopleError = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoadingResponsiblePeople = false);
+    }
+  }
+
+  Future<void> _pilihLampiranPdf() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (result.isEmpty || !mounted) return;
+
+      final file = result.single;
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        _tampilkanPesan('Pilih file dengan format PDF.');
+        return;
+      }
+      final fileSize = await file.length();
+      if (fileSize == null) {
+        _tampilkanPesan('Ukuran file PDF tidak dapat dibaca.');
+        return;
+      }
+      if (fileSize > 10 * 1024 * 1024) {
+        _tampilkanPesan('Ukuran file PDF maksimal 10 MB.');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _lampiranPdf = file;
+        _lampiranPdfBytes = bytes;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        _tampilkanPesan(
+          error.message ?? 'Tidak dapat membuka pemilih file PDF.',
+        );
+      }
+    }
+  }
+
+  void _tampilkanPesan(String pesan) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  String _tanggalApi() {
+    final parts = _tanggalPeminjaman.split('/');
+    if (parts.length != 3) {
+      throw const FormatException('Format tanggal peminjaman tidak valid.');
+    }
+    return '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
   }
 
   (int, int) _parseTime(String? value, int fallbackHour, int fallbackMinute) {
@@ -221,14 +311,37 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        _buildDropdown(
-                          value: _pilihanKegiatan,
-                          items: _activities,
-                          onChanged: (value) {
-                            setState(() {
-                              _pilihanKegiatan = value;
-                            });
-                          },
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: TextField(
+                            controller: _kegiatanController,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              hintText: 'Ketik kegiatan',
+                              hintStyle: TextStyle(
+                                color: Color(0xFF64748B),
+                                fontSize: 14,
+                              ),
+                              border: InputBorder.none,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: Color(0xFF1E293B),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
 
                         const SizedBox(height: 16),
@@ -243,15 +356,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        _buildDropdown(
-                          value: _pilihanPenanggungJawab,
-                          items: _responsiblePeople,
-                          onChanged: (value) {
-                            setState(() {
-                              _pilihanPenanggungJawab = value;
-                            });
-                          },
-                        ),
+                        _buildResponsibleDropdown(),
 
                         const SizedBox(height: 16),
 
@@ -498,12 +603,14 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                 size: 20,
                               ),
                               const SizedBox(width: 10),
-                              Text(
-                                'Total durasi peminjaman : $_durasiJam jam',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0A6332),
+                              Expanded(
+                                child: Text(
+                                  'Total durasi peminjaman : $_durasiJam jam',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0A6332),
+                                  ),
                                 ),
                               ),
                             ],
@@ -534,8 +641,16 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                             ),
                           ),
                           child: TextField(
+                            controller: _notesController,
                             minLines: 4,
                             maxLines: 6,
+                            maxLength: 5000,
+                            buildCounter: (
+                              context, {
+                              required currentLength,
+                              required isFocused,
+                              maxLength,
+                            }) => null,
                             decoration: const InputDecoration(
                               hintText: 'Masukkan keterangan...',
                               hintStyle: TextStyle(
@@ -548,6 +663,74 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                               fontSize: 14,
                               color: Color(0xFF1E293B),
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Lampiran PDF (opsional)',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Color(0xFF1E293B),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.picture_as_pdf_outlined,
+                                color: Color(0xFFB91C1C),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _lampiranPdf?.name ??
+                                      'Belum ada file yang dipilih',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _pilihLampiranPdf,
+                                child: Text(
+                                  _lampiranPdf == null ? 'Pilih' : 'Ganti',
+                                ),
+                              ),
+                              if (_lampiranPdf != null)
+                                IconButton(
+                                  tooltip: 'Hapus lampiran',
+                                  onPressed: () {
+                                    setState(() {
+                                      _lampiranPdf = null;
+                                      _lampiranPdfBytes = null;
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Format PDF, ukuran maksimal 10 MB.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
                           ),
                         ),
 
@@ -593,8 +776,20 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                 height: 50,
                                 child: ElevatedButton.icon(
                                   onPressed: () {
-                                    if (_pilihanKegiatan == 'Pilih' ||
-                                        _pilihanPenanggungJawab == 'Pilih') {
+                                    final selectedResponsibleIndex =
+                                        _responsiblePeople.indexWhere(
+                                          (person) =>
+                                              person.idNumber ==
+                                              _pilihanPenanggungJawabId,
+                                        );
+                                    final selectedResponsible =
+                                        selectedResponsibleIndex < 0
+                                        ? null
+                                        : _responsiblePeople[selectedResponsibleIndex];
+                                    final kegiatan = _kegiatanController.text
+                                        .trim();
+                                    if (kegiatan.isEmpty ||
+                                        selectedResponsible == null) {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(
                                             const SnackBar(
@@ -612,10 +807,14 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                         ? Map<String, dynamic>.from(previous)
                                         : <String, dynamic>{};
                                     arguments.addAll({
-                                      'kegiatan': _pilihanKegiatan,
+                                      'kegiatan': kegiatan,
+                                      'jenisKegiatan': 'akademik',
                                       'penanggungJawab':
-                                          _pilihanPenanggungJawab,
+                                          selectedResponsible.name,
+                                      'penanggungJawabId':
+                                          selectedResponsible.idNumber,
                                       'tanggal': _tanggalPeminjaman,
+                                      'tanggalApi': _tanggalApi(),
                                       'jamMulai':
                                           '${_jamMulaiHour.toString().padLeft(2, '0')}:'
                                           '${_jamMulaiMinute.toString().padLeft(2, '0')}',
@@ -623,6 +822,10 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                           '${_jamSelesaiHour.toString().padLeft(2, '0')}:'
                                           '${_jamSelesaiMinute.toString().padLeft(2, '0')}',
                                       'durasiJam': _durasiJam,
+                                      'keterangan': _notesController.text
+                                          .trim(),
+                                      'lampiranPdfBytes': _lampiranPdfBytes,
+                                      'lampiranPdfNama': _lampiranPdf?.name,
                                     });
                                     Navigator.pushNamed(
                                       context,
@@ -668,43 +871,86 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
     );
   }
 
-  Widget _buildDropdown({
-    required String value,
-    required List<String> items,
-    required Function(String) onChanged,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: value,
-          icon: const Icon(
-            Icons.expand_more_rounded,
-            color: Color(0xFF64748B),
-            size: 24,
+  Widget _buildResponsibleDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
           ),
-          style: const TextStyle(
-            fontSize: 16,
-            color: Color(0xFF1E293B),
-            fontWeight: FontWeight.w600,
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: _pilihanPenanggungJawabId,
+              hint: Text(
+                _isLoadingResponsiblePeople
+                    ? 'Memuat penanggung jawab...'
+                    : 'Pilih penanggung jawab',
+              ),
+              icon: const Icon(
+                Icons.expand_more_rounded,
+                color: Color(0xFF64748B),
+                size: 24,
+              ),
+              style: const TextStyle(
+                fontSize: 16,
+                color: Color(0xFF1E293B),
+                fontWeight: FontWeight.w600,
+              ),
+              onChanged:
+                  _isLoadingResponsiblePeople || _responsiblePeople.isEmpty
+                  ? null
+                  : (value) {
+                      setState(() => _pilihanPenanggungJawabId = value);
+                    },
+              items: _responsiblePeople
+                  .map(
+                    (person) => DropdownMenuItem<String>(
+                      value: person.idNumber,
+                      child: Text(person.name),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
           ),
-          onChanged: (String? newValue) {
-            if (newValue != null) {
-              onChanged(newValue);
-            }
-          },
-          items: items.map<DropdownMenuItem<String>>((String item) {
-            return DropdownMenuItem<String>(value: item, child: Text(item));
-          }).toList(),
         ),
-      ),
+        if (_isLoadingResponsiblePeople) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        if (_responsiblePeopleError != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _responsiblePeopleError!,
+                  style: const TextStyle(
+                    color: Color(0xFFB91C1C),
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _loadResponsiblePeople,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ] else if (!_isLoadingResponsiblePeople &&
+            _responsiblePeople.isEmpty) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Belum ada penanggung jawab aktif.',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+          ),
+        ],
+      ],
     );
   }
 }

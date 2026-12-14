@@ -4,10 +4,10 @@
 import 'package:flutter/material.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
-import 'package:my_sbum/data/repositori/implementasi_repositori_pengajuan.dart';
 import 'package:my_sbum/model/peralatan.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_ruangan_api.dart';
 
 /// Keterangan kelas: IsiFoPeralatanScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class IsiFoPeralatanScreen extends StatefulWidget {
@@ -35,28 +35,14 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
   static const Color _fieldBg = Color(0xFFF1F5F1);
   static const Color _fieldBorder = Color(0xFFE2E8F0);
 
-  // Hanya sebagai salah satu pilihan di daftar, TIDAK dipilih otomatis.
-  static const String _defaultPenanggungJawab = 'Laode Abdul Rahman';
-
-  final _repository = const RequestRepositoryImpl();
-
-  // Daftar pilihan: item ganda dan placeholder "Pilih" dibuang supaya
-  // DropdownButton tidak error (nilai harus muncul tepat satu kali).
-  late final List<String> _activities = _bersihkan(
-    _repository.getEquipmentActivities().cast<String>(),
-  );
-  late final List<String> _responsiblePeople = _bersihkan([
-    _defaultPenanggungJawab,
-    ..._repository.getResponsiblePeople().cast<String>(),
-  ]);
-  late final List<String> _unitOptions = _bersihkan(
-    _repository.getEquipmentUnitOptions().cast<String>(),
-  );
-
-  // Nilai terpilih. null = belum dipilih / tidak ada di daftar.
-  String? _pilihanKegiatan;
-  String? _pilihanPenanggungJawab;
+  final _requestDataSource = const ApiRoomRequestDataSource();
+  List<PenanggungJawab> _responsiblePeople = const [];
+  final _kegiatanController = TextEditingController();
+  String? _pilihanPenanggungJawabId;
   String? _jumlahUnit;
+  int? _stokTersedia;
+  bool _isLoadingResponsiblePeople = true;
+  String? _responsiblePeopleError;
 
   late String _tanggalPeminjaman;
   late int _jamMulaiHour;
@@ -65,12 +51,6 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
   late int _jamSelesaiMinute;
 
   final _keteranganController = TextEditingController();
-
-  static List<String> _bersihkan(List<String> items) => items
-      .map((item) => item.trim())
-      .where((item) => item.isNotEmpty && item != 'Pilih')
-      .toSet()
-      .toList();
 
   int get _durasiJam {
     final menit =
@@ -91,8 +71,9 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
     _jamMulaiMinute = start.$2;
     _jamSelesaiHour = end.$1;
     _jamSelesaiMinute = end.$2;
-    // Kegiatan, penanggung jawab, dan jumlah unit sengaja dibiarkan kosong
-    // (null) sampai pengguna memilih sendiri.
+    _loadResponsiblePeople();
+    // Kegiatan, penanggung jawab, dan stok pinjaman sengaja dibiarkan kosong
+    // sampai pengguna mengisinya sendiri.
   }
 
   bool _argumenDibaca = false;
@@ -106,6 +87,8 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
     _argumenDibaca = true;
 
     final args = ModalRoute.of(context)?.settings.arguments;
+    final equipment = args is Map ? args['peralatan'] ?? args : args;
+    _stokTersedia = _readAvailableStock(equipment);
     if (args is! Map) return;
 
     final tanggal = args['tanggal']?.toString();
@@ -130,8 +113,37 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
   @override
   void dispose() {
+    _kegiatanController.dispose();
     _keteranganController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadResponsiblePeople() async {
+    if (!_isLoadingResponsiblePeople && mounted) {
+      setState(() {
+        _isLoadingResponsiblePeople = true;
+        _responsiblePeopleError = null;
+      });
+    }
+
+    try {
+      final people = await _requestDataSource.getResponsiblePeople();
+      if (!mounted) return;
+      setState(() {
+        _responsiblePeople = people;
+        _responsiblePeopleError = null;
+        if (!_responsiblePeople.any(
+          (person) => person.idNumber == _pilihanPenanggungJawabId,
+        )) {
+          _pilihanPenanggungJawabId = null;
+        }
+      });
+    } on RoomRequestException catch (error) {
+      if (!mounted) return;
+      setState(() => _responsiblePeopleError = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoadingResponsiblePeople = false);
+    }
   }
 
   (int, int) _parseTime(String? value, int fallbackHour, int fallbackMinute) {
@@ -154,13 +166,61 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
   String _dua(int value) => value.toString().padLeft(2, '0');
 
+  int? _readAvailableStock(Object? equipment) {
+    if (equipment is Peralatan) {
+      return equipment.stokDiketahui ? equipment.stok : null;
+    }
+    if (equipment is Map) {
+      final stock =
+          equipment['stok'] ?? equipment['stock'] ?? equipment['stok_alat'];
+      return stock is int && stock >= 0 ? stock : null;
+    }
+    return null;
+  }
+
+  List<String> get _unitOptions {
+    final stock = _stokTersedia ?? 0;
+    return List.generate(stock, (index) => '${index + 1} unit');
+  }
+
   void _lanjut() {
-    if (_pilihanKegiatan == null ||
-        _pilihanPenanggungJawab == null ||
-        _jumlahUnit == null) {
+    final kegiatan = _kegiatanController.text.trim();
+    final selectedResponsibleIndex = _responsiblePeople.indexWhere(
+      (person) => person.idNumber == _pilihanPenanggungJawabId,
+    );
+    final selectedResponsible = selectedResponsibleIndex < 0
+        ? null
+        : _responsiblePeople[selectedResponsibleIndex];
+    if (kegiatan.isEmpty || selectedResponsible == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pilih kegiatan, penanggung jawab, dan jumlah unit.'),
+          content: Text('Jenis kegiatan dan penanggung jawab harus diisi.'),
+        ),
+      );
+      return;
+    }
+    final stock = _stokTersedia;
+    if (stock == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informasi stok peralatan tidak tersedia.'),
+        ),
+      );
+      return;
+    }
+    if (stock <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Stok peralatan sedang habis.')),
+      );
+      return;
+    }
+    final quantity = int.tryParse(_jumlahUnit?.split(' ').first ?? '');
+    if (quantity == null || quantity < 1 || quantity > stock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Jumlah pinjaman harus sesuai stok tersedia (maksimal $stock unit).',
+          ),
         ),
       );
       return;
@@ -181,8 +241,9 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
     }
     final keterangan = _keteranganController.text.trim();
     arguments.addAll({
-      'kegiatan': _pilihanKegiatan,
-      'penanggungJawab': _pilihanPenanggungJawab,
+      'kegiatan': kegiatan,
+      'penanggungJawab': selectedResponsible.name,
+      'penanggungJawabId': selectedResponsible.idNumber,
       'tanggal': _tanggalPeminjaman,
       'jamMulai': '${_dua(_jamMulaiHour)}:${_dua(_jamMulaiMinute)}',
       'jamSelesai': '${_dua(_jamSelesaiHour)}:${_dua(_jamSelesaiMinute)}',
@@ -268,25 +329,32 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 18),
 
-                        _label('Pilih Kegiatan:'),
+                        _label('Jenis Kegiatan:'),
                         const SizedBox(height: 8),
-                        _buildDropdown(
-                          value: _pilihanKegiatan,
-                          items: _activities,
-                          onChanged: (value) =>
-                              setState(() => _pilihanKegiatan = value),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: _fieldDecoration(12),
+                          child: TextField(
+                            controller: _kegiatanController,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              hintText: 'Ketik kegiatan',
+                              hintStyle: TextStyle(color: _muted, fontSize: 14),
+                              border: InputBorder.none,
+                            ),
+                            style: const TextStyle(fontSize: 16, color: _ink),
+                          ),
                         ),
 
                         const SizedBox(height: 16),
 
                         _label('Pilih penanggung Jawab :'),
                         const SizedBox(height: 8),
-                        _buildDropdown(
-                          value: _pilihanPenanggungJawab,
-                          items: _responsiblePeople,
-                          onChanged: (value) =>
-                              setState(() => _pilihanPenanggungJawab = value),
-                        ),
+                        _buildResponsibleDropdown(),
 
                         const SizedBox(height: 16),
 
@@ -345,14 +413,41 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 16),
 
-                        _label('Jumlah Unit:'),
+                        _label('Stok yang dipinjam:'),
                         const SizedBox(height: 8),
-                        _buildDropdown(
-                          value: _jumlahUnit,
-                          items: _unitOptions,
-                          onChanged: (value) =>
-                              setState(() => _jumlahUnit = value),
+                        Text(
+                          _stokTersedia == null
+                              ? 'Stok tersedia: tidak diketahui'
+                              : 'Stok tersedia: $_stokTersedia unit',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: _muted,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
+                        const SizedBox(height: 8),
+                        if (_stokTersedia == null || _stokTersedia == 0)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: _fieldDecoration(12),
+                            child: Text(
+                              _stokTersedia == null
+                                  ? 'Stok tidak dapat dipastikan'
+                                  : 'Stok sedang habis',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: _muted,
+                              ),
+                            ),
+                          )
+                        else
+                          _buildDropdown(
+                            value: _jumlahUnit,
+                            items: _unitOptions,
+                            onChanged: (value) =>
+                                setState(() => _jumlahUnit = value),
+                          ),
 
                         const SizedBox(height: 18),
 
@@ -617,6 +712,83 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
               .toList(),
         ),
       ),
+    );
+  }
+
+  Widget _buildResponsibleDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: _fieldDecoration(12),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: _pilihanPenanggungJawabId,
+              hint: Text(
+                _isLoadingResponsiblePeople
+                    ? 'Memuat penanggung jawab...'
+                    : 'Pilih penanggung jawab',
+                style: const TextStyle(color: _muted),
+              ),
+              icon: const Icon(
+                Icons.expand_more_rounded,
+                color: _muted,
+                size: 24,
+              ),
+              style: const TextStyle(
+                fontSize: 16,
+                color: _ink,
+                fontWeight: FontWeight.w600,
+              ),
+              onChanged:
+                  _isLoadingResponsiblePeople || _responsiblePeople.isEmpty
+                  ? null
+                  : (value) {
+                      setState(() => _pilihanPenanggungJawabId = value);
+                    },
+              items: _responsiblePeople
+                  .map(
+                    (person) => DropdownMenuItem<String>(
+                      value: person.idNumber,
+                      child: Text(person.name),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ),
+        ),
+        if (_isLoadingResponsiblePeople) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        if (_responsiblePeopleError != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _responsiblePeopleError!,
+                  style: const TextStyle(color: _red, fontSize: 12),
+                ),
+              ),
+              TextButton(
+                onPressed: _loadResponsiblePeople,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ] else if (!_isLoadingResponsiblePeople &&
+            _responsiblePeople.isEmpty) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Belum ada penanggung jawab aktif.',
+            style: TextStyle(color: _muted, fontSize: 12),
+          ),
+        ],
+      ],
     );
   }
 }

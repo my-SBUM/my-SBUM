@@ -55,7 +55,7 @@ class _PeralatanDetailScreenState extends State<PeralatanDetailScreen> {
     if (selected == null) return _repository.getDefaultDetailItem();
     return Equipment(
       name: selected.nama,
-      code: 'SBUM',
+      code: selected.kode.isEmpty ? 'Belum tersedia' : selected.kode,
       stock: selected.stokDiketahui ? selected.stok : null,
       unit: 'Unit',
       location: selected.lokasi,
@@ -63,6 +63,10 @@ class _PeralatanDetailScreenState extends State<PeralatanDetailScreen> {
       notice: _repository.getDefaultDetailItem().notice,
       imageUrl: selected.gambar ?? _repository.getDefaultDetailItem().imageUrl,
       available: selected.tersedia,
+      quantity: selected.jumlahUnit,
+      picName: selected.namaPic,
+      picPhone: selected.nomorHpPic,
+      description: selected.deskripsi,
     );
   }
 
@@ -109,7 +113,7 @@ class _PeralatanDetailScreenState extends State<PeralatanDetailScreen> {
                             const SizedBox(height: 18),
                             _TitleRow(
                               title: _equipment.name,
-                              subtitle: 'Kode Peralatan : ${_equipment.code}',
+                              subtitle: 'Kode Alat: ${_equipment.code}',
                               available: _equipment.available,
                             ),
                             const SizedBox(height: 18),
@@ -311,7 +315,7 @@ class _TitleRow extends StatelessWidget {
 }
 
 /// ---------------------------------------------------------------------------
-/// Kartu info: stok + lokasi
+/// Kartu info: stok + lokasi + deskripsi
 /// ---------------------------------------------------------------------------
 /// Keterangan kelas: _InfoCard adalah widget/helper internal untuk menyusun bagian kecil UI atau state.
 class _InfoCard extends StatelessWidget {
@@ -321,8 +325,12 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final description = equipment.description?.trim().isNotEmpty == true
+        ? equipment.description!.trim()
+        : 'Tidak ada deskripsi peralatan.';
+
     return _CardShell(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -335,9 +343,63 @@ class _InfoCard extends StatelessWidget {
           ),
           const _InfoDivider(),
           _InfoRow(
+            icon: Icons.inventory_2_outlined,
+            label: 'Jumlah Unit',
+            value: equipment.quantity == null
+                ? 'Belum tersedia'
+                : '${equipment.quantity} Unit',
+          ),
+          const _InfoDivider(),
+          _InfoRow(
             icon: Icons.apartment_outlined,
-            label: 'Lokasi',
+            label: 'Lokasi Penyimpanan',
             value: equipment.location,
+          ),
+          const _InfoDivider(),
+          _InfoRow(
+            icon: Icons.badge_outlined,
+            label: 'Nama PIC',
+            value: equipment.picName?.trim().isNotEmpty == true
+                ? equipment.picName!.trim()
+                : 'Belum tersedia',
+          ),
+          const _InfoDivider(),
+          _InfoRow(
+            icon: Icons.phone_outlined,
+            label: 'No. HP PIC',
+            value: equipment.picPhone?.trim().isNotEmpty == true
+                ? equipment.picPhone!.trim()
+                : 'Belum tersedia',
+          ),
+          const _InfoDivider(),
+          // Tampilan Deskripsi Alat disamakan dengan Deskripsi Ruangan
+          const Row(
+            children: [
+              Icon(
+                Icons.description_outlined,
+                size: 22,
+                color: AppColors.green,
+              ),
+              SizedBox(width: 12),
+              Text(
+                'Deskripsi Alat',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            description,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              height: 1.45,
+              color: AppColors.ink,
+            ),
           ),
         ],
       ),

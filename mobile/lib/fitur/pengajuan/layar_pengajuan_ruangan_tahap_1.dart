@@ -7,10 +7,14 @@ import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
+import 'package:my_sbum/data/repositori/implementasi_repositori_ruangan.dart';
+import 'package:my_sbum/model/ruangan.dart';
 
 /// Keterangan kelas: DetailRuanganPeminjamanScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class DetailRuanganPeminjamanScreen extends StatefulWidget {
-  const DetailRuanganPeminjamanScreen({super.key});
+  const DetailRuanganPeminjamanScreen({super.key, this.ruangan});
+
+  final Ruangan? ruangan;
 
   @override
   State<DetailRuanganPeminjamanScreen> createState() =>
@@ -25,11 +29,24 @@ class _DetailRuanganPeminjamanScreenState
   TimeOfDay? _jamMulai;
   TimeOfDay? _jamSelesai;
 
+  final _repository = const RuanganRepositoryImpl();
+
   static const Color _ink = Color(0xFF1E293B);
   static const Color _hint = Color(0xFF94A3B8);
 
   bool get _isLengkap =>
       _tanggalPeminjaman != null && _jamMulai != null && _jamSelesai != null;
+
+  // Ambil objek Ruangan dari parameter constructor atau arguments rute navigasi
+  Ruangan? get _ruangan {
+    if (widget.ruangan != null) return widget.ruangan;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Ruangan) return args;
+    if (args is Map && args['ruangan'] is Ruangan) {
+      return args['ruangan'] as Ruangan;
+    }
+    return null;
+  }
 
   String _formatTanggal(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/'
@@ -73,7 +90,7 @@ class _DetailRuanganPeminjamanScreenState
           hourMinuteColor: WidgetStateColor.resolveWith(_latarJamMenit),
           dayPeriodTextColor: WidgetStateColor.resolveWith(_warnaJamMenit),
           dayPeriodColor: WidgetStateColor.resolveWith(_latarJamMenit),
-          dayPeriodBorderSide: BorderSide(color: Color(0xFFE2E8F0)),
+          dayPeriodBorderSide: const BorderSide(color: Color(0xFFE2E8F0)),
           entryModeIconColor: hijau,
         ),
       ),
@@ -151,6 +168,9 @@ class _DetailRuanganPeminjamanScreenState
     final arguments = previous is Map
         ? Map<String, dynamic>.from(previous)
         : <String, dynamic>{};
+    if (_ruangan != null) {
+      arguments['ruangan'] = _ruangan;
+    }
     arguments.addAll({
       'tanggal': _formatTanggal(_tanggalPeminjaman!),
       'jamMulai': _formatJam(_jamMulai!),
@@ -246,6 +266,41 @@ class _DetailRuanganPeminjamanScreenState
   @override
   Widget build(BuildContext context) {
     final lengkap = _isLengkap;
+    final selected = _ruangan;
+    final fallback = selected == null
+        ? _repository.getDefaultDetailRoom()
+        : null;
+
+    final namaRuangan = selected?.nama ?? fallback!.name;
+    final kodeRuangan = (selected?.kodeRuangan?.trim().isNotEmpty ?? false)
+        ? selected!.kodeRuangan!
+        : (fallback?.roomCode ?? '-');
+    final imageUrl = selected?.gambar ?? fallback!.imageUrl;
+    final inMaintenance = selected?.dalamPerawatan ?? fallback!.inMaintenance;
+    final available = selected != null
+        ? (selected.tersedia && !selected.dalamPerawatan)
+        : fallback!.available;
+
+    final statusLabel = inMaintenance
+        ? 'Perawatan'
+        : available
+        ? 'Tersedia'
+        : 'Tidak Tersedia';
+    final statusDotColor = inMaintenance
+        ? const Color(0xFFC2410C)
+        : available
+        ? const Color(0xFF16A34A)
+        : const Color(0xFFDC2626);
+    final statusTextColor = inMaintenance
+        ? const Color(0xFFC2410C)
+        : available
+        ? const Color(0xFF15803D)
+        : const Color(0xFFDC2626);
+    final statusBgColor = inMaintenance
+        ? const Color(0xFFFFEDD5)
+        : available
+        ? const Color(0xFFDCFCE7)
+        : const Color(0xFFFEE2E2);
 
     return AppScaffold(
       showBackground: true,
@@ -287,7 +342,7 @@ class _DetailRuanganPeminjamanScreenState
 
                         const SizedBox(height: 18),
 
-                        // Card detail
+                        // Card detail (dinamis dari database)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
@@ -311,21 +366,60 @@ class _DetailRuanganPeminjamanScreenState
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: AppImage(
-                                  'assets/images/foto_lokal_01_0574d1235e.jpg',
+                                child: SizedBox(
                                   width: 130,
                                   height: 120,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Container(
-                                      width: 130,
-                                      height: 120,
-                                      color: Colors.grey.shade300,
-                                      child: const Icon(
-                                        Icons.image_not_supported,
-                                      ),
-                                    );
-                                  },
+                                  child: imageUrl.isEmpty
+                                      ? Container(
+                                          color: const Color(0xFFF1F3F5),
+                                          alignment: Alignment.center,
+                                          child: const Icon(
+                                            Icons.meeting_room_outlined,
+                                            size: 36,
+                                            color: Color(0xFF8A94A0),
+                                          ),
+                                        )
+                                      : AppImage(
+                                          imageUrl,
+                                          width: 130,
+                                          height: 120,
+                                          fit: BoxFit.cover,
+                                          loadingBuilder:
+                                              (context, child, progress) {
+                                                if (progress == null) {
+                                                  return child;
+                                                }
+                                                return Container(
+                                                  color: const Color(
+                                                    0xFFF1F3F5,
+                                                  ),
+                                                  alignment: Alignment.center,
+                                                  child:
+                                                      const CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Color(
+                                                          0xFF1F8A4C,
+                                                        ),
+                                                      ),
+                                                );
+                                              },
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                                return Container(
+                                                  width: 130,
+                                                  height: 120,
+                                                  color: const Color(
+                                                    0xFFF1F3F5,
+                                                  ),
+                                                  alignment: Alignment.center,
+                                                  child: const Icon(
+                                                    Icons.meeting_room_outlined,
+                                                    size: 36,
+                                                    color: Color(0xFF8A94A0),
+                                                  ),
+                                                );
+                                              },
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -333,18 +427,22 @@ class _DetailRuanganPeminjamanScreenState
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'TA 12.2',
-                                      style: TextStyle(
+                                    Text(
+                                      namaRuangan,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
                                         fontSize: 22,
                                         fontWeight: FontWeight.w800,
                                         color: _ink,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
-                                      'Kode : MMX - 208',
-                                      style: TextStyle(
+                                    Text(
+                                      'Kode : $kodeRuangan',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
                                         fontSize: 15,
                                         color: Color(0xFF64748B),
                                         fontWeight: FontWeight.w600,
@@ -357,21 +455,21 @@ class _DetailRuanganPeminjamanScreenState
                                         vertical: 6,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFDCFCE7),
+                                        color: statusBgColor,
                                         borderRadius: BorderRadius.circular(20),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           CircleAvatar(
                                             radius: 6,
-                                            backgroundColor: Color(0xFF16A34A),
+                                            backgroundColor: statusDotColor,
                                           ),
-                                          SizedBox(width: 8),
+                                          const SizedBox(width: 8),
                                           Text(
-                                            'Tersedia',
+                                            statusLabel,
                                             style: TextStyle(
-                                              color: Color(0xFF15803D),
+                                              color: statusTextColor,
                                               fontWeight: FontWeight.w800,
                                               fontSize: 14,
                                             ),
@@ -390,7 +488,7 @@ class _DetailRuanganPeminjamanScreenState
 
                         // Pilih tanggal
                         const Text(
-                          'Pilih Waktu Pengajuan :',
+                          'Pilih Tanggal Pengajuan :',
                           style: TextStyle(
                             fontSize: 16,
                             color: _ink,
@@ -521,7 +619,7 @@ class _DetailRuanganPeminjamanScreenState
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: lengkap ? _lanjut : null,
+                            onPressed: (lengkap && available) ? _lanjut : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0A6332),
                               foregroundColor: Colors.white,
