@@ -1,4 +1,4 @@
-package com.example.my_sbum
+package site.mysbum.mobile
 
 import io.flutter.embedding.android.FlutterActivity
 

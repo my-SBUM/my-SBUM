@@ -46,6 +46,49 @@ flutter analyze
 flutter test
 ```
 
+## Build Android App Bundle untuk Play Store
+Application ID rilis adalah `site.mysbum.mobile`.
+
+Buat upload keystore dari folder `mobile`:
+
+```sh
+keytool -genkey -v \
+  -keystore android/app/upload-keystore.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias upload
+```
+
+Simpan password dan jawaban yang diminta dengan aman. Jangan kirim atau commit
+file keystore.
+
+Simpan password keystore dan alias dengan aman. Buat
+`android/key.properties` secara lokal dengan isi berikut, lalu ganti nilai
+password sesuai keystore:
+
+```properties
+storePassword=PASSWORD_KEYSTORE
+keyPassword=PASSWORD_KEY
+keyAlias=upload
+storeFile=upload-keystore.jks
+```
+
+Jangan commit file keystore atau `key.properties`. Keduanya sudah diabaikan
+oleh Git. Gradle akan menolak build release jika konfigurasi signing belum ada.
+
+Build AAB release:
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter build appbundle --release \
+  --dart-define=API_BASE_URL=https://mysbum.site/api
+```
+
+File AAB berada di
+`build/app/outputs/bundle/release/app-release.aab`. Gunakan upload key yang
+sama untuk update aplikasi berikutnya dan simpan backup keystore dengan aman.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.
