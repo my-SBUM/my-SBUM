@@ -16,6 +16,7 @@ import 'package:my_sbum/model/ruangan.dart';
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({
+      'mobile.session.https://mysbum.site': 'token-uji',
       'mobile.session.http://127.0.0.1:8000': 'token-uji',
       'mobile.session.http://10.0.2.2:8000': 'token-uji',
     });
@@ -365,20 +366,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Lampiran PDF (opsional)'), findsOneWidget);
-      final dropdowns = find.byType(DropdownButton<String>);
-      expect(dropdowns, findsNWidgets(3));
-      await tester.tap(dropdowns.at(1));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Akademik'));
-      await tester.pumpAndSettle();
-      await tester.tap(dropdowns.last);
+      final dropdown = find.byType(DropdownButton<String>);
+      expect(dropdown, findsOneWidget);
+      await tester.tap(dropdown);
       await tester.pumpAndSettle();
       expect(find.text('Dosen Aktif'), findsOneWidget);
       await tester.tap(find.text('Dosen Aktif'));
       await tester.pumpAndSettle();
 
       expect(
-        tester.widget<DropdownButton<String>>(dropdowns.last).value,
+        tester.widget<DropdownButton<String>>(dropdown).value,
         '20001',
       );
       expect(tester.takeException(), isNull);

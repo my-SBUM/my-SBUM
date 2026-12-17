@@ -27,6 +27,7 @@ Future<void> _pumpForm(
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({
+      'mobile.session.https://mysbum.site': 'token-uji',
       'mobile.session.http://127.0.0.1:8000': 'token-uji',
       'mobile.session.http://10.0.2.2:8000': 'token-uji',
     });
