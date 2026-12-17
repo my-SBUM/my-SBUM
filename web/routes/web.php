@@ -34,6 +34,10 @@ Route::get('/privacy-policy', function () {
     return view('privacy-policy');
 })->name('privacy-policy');
 
+Route::get('/delete-account', function () {
+    return view('delete-account');
+})->name('delete-account');
+
 Route::post('/login', [AuthController::class, 'loginStore'])->name('login.store');
 
 // Route Terproteksi (Wajib Login)
