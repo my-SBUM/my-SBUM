@@ -13,7 +13,7 @@ class MobileRuanganController extends Controller
     {
         $ruangans = Ruangan::query()
             ->leftJoin('gedungs', 'gedungs.id_gedung', '=', 'ruangans.id_gedung')
-            ->leftJoin('users', 'users.id_number', '=', 'ruangans.id_number')
+            ->leftJoin('users', 'users.id_number', '=', 'ruangans.id_number_pic')
             ->select([
                 'ruangans.id_ruangan',
                 'ruangans.kode_ruangan',

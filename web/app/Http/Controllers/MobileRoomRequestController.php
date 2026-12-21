@@ -76,7 +76,7 @@ class MobileRoomRequestController extends Controller
             ->forRequests($requests);
 
         $rooms = Ruangan::query()
-            ->leftJoin('users as room_pic', 'room_pic.id_number', '=', 'ruangans.id_number')
+            ->leftJoin('users as room_pic', 'room_pic.id_number', '=', 'ruangans.id_number_pic')
             ->select([
                 'ruangans.id_ruangan',
                 'ruangans.kapasitas',

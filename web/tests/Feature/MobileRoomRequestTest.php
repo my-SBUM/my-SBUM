@@ -35,7 +35,7 @@ class MobileRoomRequestTest extends TestCase
             $table->binary('path_foto')->nullable();
             $table->unsignedBigInteger('id_gedung')->nullable();
             $table->unsignedInteger('nomor_lantai')->nullable();
-            $table->unsignedBigInteger('id_number')->nullable();
+            $table->unsignedBigInteger('id_number_pic')->nullable();
         });
         Schema::create('fasilitas', function (Blueprint $table): void {
             $table->id('id_fasilitas');

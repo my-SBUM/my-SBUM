@@ -31,9 +31,13 @@ Bearer dari proses login mobile.
 ## Menjalankan aplikasi
 
 ```sh
+cd mobile
 flutter pub get
 flutter run
 ```
+
+Secara default, aplikasi memakai API produksi `https://mysbum.site/api`.
+Untuk memakai server lain, jalankan dengan `--dart-define=API_BASE_URL=https://alamat-server/api`.
 
 ## Validasi
 

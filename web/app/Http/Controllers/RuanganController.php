@@ -120,7 +120,7 @@ class RuanganController extends Controller
                 'status_ruangan' => $validated['status_ruangan'],
                 'path_foto' => $fotoBiner,
                 'id_gedung' => $idGedung,
-                'id_number' => $idNumber,
+                'id_number_pic' => $idNumber,
                 'nomor_lantai' => $nomorLantai,
             ]);
 
