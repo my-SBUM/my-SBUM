@@ -31,6 +31,12 @@ class MobileEquipmentRequestController extends Controller
                 'mobile_equipment_requests.equipment_id',
             )
             ->leftJoin(
+                'users as equipment_pic',
+                'equipment_pic.id_number',
+                '=',
+                'alats.id_number_pic',
+            )
+            ->leftJoin(
                 'users as responsible',
                 'responsible.id_number',
                 '=',
@@ -58,8 +64,15 @@ class MobileEquipmentRequestController extends Controller
         )
             ->select([
                 'mobile_equipment_requests.id',
+                'alats.id_alat as equipment_id',
                 'alats.name_alat as equipment_name',
                 'alats.kode_alat as equipment_code',
+                'alats.path_foto as equipment_image_path',
+                'alats.lokasi_penyimpanan as equipment_location',
+                'alats.stok as equipment_stock',
+                'alats.deskripsi_alat as equipment_description',
+                'equipment_pic.name as equipment_pic_name',
+                'equipment_pic.phone_number as equipment_pic_phone',
                 'mobile_equipment_requests.activity',
                 'mobile_equipment_requests.booking_date as date',
                 'mobile_equipment_requests.start_time',
@@ -92,6 +105,14 @@ class MobileEquipmentRequestController extends Controller
                 'id' => (int) $item->id,
                 'equipment_name' => $item->equipment_name,
                 'equipment_code' => $item->equipment_code,
+                'equipment_location' => $item->equipment_location,
+                'equipment_stock' => (int) $item->equipment_stock,
+                'equipment_description' => $item->equipment_description,
+                'equipment_pic_name' => $item->equipment_pic_name,
+                'equipment_pic_phone' => $item->equipment_pic_phone,
+                'image_url' => $item->equipment_image_path
+                    ? url('api/alats/' . $item->equipment_id . '/image')
+                    : null,
                 'activity' => $item->activity,
                 'date' => $item->date,
                 'start_time' => $item->start_time,

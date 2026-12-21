@@ -98,6 +98,11 @@ class AppRouter {
             ? settings.arguments! as RequestRecord
             : null,
       ),
+      AppRoutes.riwayatDibatalkan => DitolakScreen(
+        record: settings.arguments is RequestRecord
+            ? settings.arguments! as RequestRecord
+            : null,
+      ),
       AppRoutes.lainnya => const LainnyaScreen(),
       AppRoutes.notifikasi => const NotifikasiScreen(),
       AppRoutes.panduan => const PanduanScreen(),

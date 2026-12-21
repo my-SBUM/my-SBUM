@@ -6,11 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Models\Alat;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 class KelolaPeralatanController extends Controller
 {
+    /**
+     * Generate kode alat otomatis dengan format ALT-001, ALT-002, dst.
+     */
+    private function generateKodeAlat(): string
+    {
+        $lastAlat = Alat::where('kode_alat', 'like', 'ALT-%')
+            ->orderByRaw('CAST(SUBSTRING(kode_alat, 5) AS UNSIGNED) DESC')
+            ->first();
+
+        $nextNumber = 1;
+        if ($lastAlat && preg_match('/^ALT-(\d+)$/', $lastAlat->kode_alat, $matches)) {
+            $nextNumber = ((int) $matches[1]) + 1;
+        }
+
+        return 'ALT-' . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+    }
+
     public function index(Request $request)
     {
         $query = Alat::with('pic');
@@ -31,18 +46,34 @@ class KelolaPeralatanController extends Controller
 
         $peralatans = $query->latest('id_alat')->paginate(6);
 
-        $totalTersedia = Alat::where('status_alat', 'tersedia')->sum('stok');
+        // Total semua unit terdaftar
         $totalAlat = Alat::sum('jumlah_unit');
-        $totalMaintenance = Alat::whereIn('status_alat', ['maintenance', 'tidak_tersedia'])->sum('jumlah_unit');
+
+        // Total stok siap pakai (hanya dari alat berstatus tersedia)
+        $totalTersedia = Alat::where('status_alat', 'tersedia')->sum('stok');
+
+        // Total unit tidak tersedia / maintenance:
+        // - Seluruh jumlah_unit jika status alat 'maintenance' atau 'tidak_tersedia'
+        // - Ditambah selisih (jumlah_unit - stok) jika status alat 'tersedia'
+        $totalMaintenance = Alat::selectRaw(
+            "SUM(CASE 
+                WHEN status_alat IN ('maintenance', 'tidak_tersedia') THEN jumlah_unit 
+                ELSE GREATEST(jumlah_unit - stok, 0) 
+            END) as total"
+        )->value('total') ?? 0;
 
         $pics = User::where('role', 'pic')->get();
+
+        // Kirim preview kode otomatis ke modal Tambah Peralatan
+        $autoKodeAlat = $this->generateKodeAlat();
 
         return view('admin.kelola-peralatan', compact(
             'peralatans',
             'totalTersedia',
             'totalAlat',
             'totalMaintenance',
-            'pics'
+            'pics',
+            'autoKodeAlat'
         ));
     }
 
@@ -50,7 +81,6 @@ class KelolaPeralatanController extends Controller
     {
         $validated = $request->validate([
             'name_alat' => 'required|string|max:255',
-            'kode_alat' => 'required|string|max:255|unique:alats,kode_alat',
             'stok' => 'required|integer|min:0',
             'jumlah_unit' => 'required|integer|min:1',
             'lokasi_penyimpanan' => 'required|string|max:255',
@@ -60,13 +90,17 @@ class KelolaPeralatanController extends Controller
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
+        // Simpan gambar langsung sebagai binary (BLOB) di database
         $pathFoto = null;
         if ($request->hasFile('foto')) {
-            $pathFoto = $request->file('foto')->store('peralatan', 'public');
+            $pathFoto = file_get_contents($request->file('foto')->getRealPath());
         }
 
+        // Generate ulang kode alat di server agar selalu unik & berurutan
+        $kodeAlat = $this->generateKodeAlat();
+
         Alat::create([
-            'kode_alat' => strtoupper($validated['kode_alat']),
+            'kode_alat' => $kodeAlat,
             'name_alat' => $validated['name_alat'],
             'deskripsi_alat' => $validated['deskripsi_alat'] ?? null,
             'stok' => $validated['stok'],
@@ -79,7 +113,7 @@ class KelolaPeralatanController extends Controller
 
         return redirect()
             ->route('kelola.peralatan.admin')
-            ->with('success', 'Data peralatan baru berhasil disimpan ke database!');
+            ->with('success', "Data peralatan baru ({$kodeAlat}) berhasil disimpan ke database!");
     }
 
     public function update(Request $request, $id)
@@ -88,12 +122,6 @@ class KelolaPeralatanController extends Controller
 
         $validated = $request->validate([
             'name_alat' => 'required|string|max:255',
-            'kode_alat' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('alats', 'kode_alat')->ignore($alat->id_alat, 'id_alat'),
-            ],
             'stok' => 'required|integer|min:0',
             'jumlah_unit' => 'required|integer|min:1',
             'lokasi_penyimpanan' => 'required|string|max:255',
@@ -105,14 +133,12 @@ class KelolaPeralatanController extends Controller
 
         $pathFoto = $alat->path_foto;
         if ($request->hasFile('foto')) {
-            if ($alat->path_foto && Storage::disk('public')->exists($alat->path_foto)) {
-                Storage::disk('public')->delete($alat->path_foto);
-            }
-            $pathFoto = $request->file('foto')->store('peralatan', 'public');
+            // Langsung timpa dengan binary gambar baru tanpa memanggil Storage::disk('public')
+            $pathFoto = file_get_contents($request->file('foto')->getRealPath());
         }
 
         $alat->update([
-            'kode_alat' => strtoupper($validated['kode_alat']),
+            'kode_alat' => $alat->kode_alat, // Tetap pakai kode asli (terkunci)
             'name_alat' => $validated['name_alat'],
             'deskripsi_alat' => $validated['deskripsi_alat'] ?? null,
             'stok' => $validated['stok'],
@@ -131,11 +157,6 @@ class KelolaPeralatanController extends Controller
     public function destroy($id)
     {
         $alat = Alat::findOrFail($id);
-
-        if ($alat->path_foto && Storage::disk('public')->exists($alat->path_foto)) {
-            Storage::disk('public')->delete($alat->path_foto);
-        }
-
         $alat->delete();
 
         return redirect()

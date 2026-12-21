@@ -26,9 +26,10 @@ class PersetujuanController extends Controller
         $s = strtolower(trim($raw ?? 'menunggu'));
 
         return match (true) {
+            str_contains($s, 'batal') => 'Dibatalkan',
+
             str_contains($s, 'tolak')
-            || str_contains($s, 'rejected')
-            || str_contains($s, 'batal') => 'Ditolak',
+            || str_contains($s, 'rejected') => 'Ditolak',
 
             str_contains($s, 'menunggu') || str_contains($s, 'pending') => 'Menunggu',
 
@@ -70,7 +71,7 @@ class PersetujuanController extends Controller
         $userPk = $this->findColumn($userCols, ['id_number', 'id_user', 'id']) ?? 'id';
         $userNameCol = $this->findColumn($userCols, ['nama', 'name', 'nama_lengkap']) ?? 'name';
         $userRoleCol = $this->findColumn($userCols, ['role', 'jabatan', 'level']);
-        $userTelpCol = $this->findColumn($userCols, ['no_telp', 'nomor_telp', 'telepon', 'no_hp', 'phone']);
+        $userTelpCol = $this->findColumn($userCols, ['phone_number', 'no_telp', 'nomor_telp', 'telepon', 'no_hp', 'phone']);
 
         // Ambil tahap terakhir dari tabel notifikasis (jika ada)
         $latestStages = collect();
@@ -116,7 +117,9 @@ class PersetujuanController extends Controller
                     'source' => 'peminjaman',
                     'row_id' => $rowId,
                     'kategori' => $isRuangan ? 'RUANGAN' : 'ALAT',
-                    'kode' => $isRuangan ? ($row->ruang_kode ?? 'RNG-' . $rowId) : ($row->alat_kode ?? 'ALT-' . $rowId),
+                    'kode' => $isRuangan
+                        ? ($row->ruang_kode ?? ('#RNG-' . str_pad((string) $rowId, 4, '0', STR_PAD_LEFT)))
+                        : ($row->alat_kode ?? ('#ALT-' . str_pad((string) $rowId, 4, '0', STR_PAD_LEFT))),
                     'nama_aset' => $isRuangan ? ($row->ruang_nama ?? 'Ruangan #' . $row->id_ruangan) : ($row->alat_nama ?? 'Alat #' . $row->id_alat),
                     'peminjam' => $row->u_nama ?? 'Peminjam #' . $row->id_peminjam,
                     'role' => ucfirst($row->u_role ?? 'Mahasiswa'),
@@ -129,7 +132,9 @@ class PersetujuanController extends Controller
                     'kegiatan' => $row->name_kegiatan ?? $row->keterangan ?? '-',
                     'status' => $this->normalizeStatus($rawStatus),
                     'status_tahap' => $stageInfo->status_peminjaman ?? ucfirst($rawStatus),
+                    'tahap_terakhir' => $stageInfo->tahap ?? 'PJ',
                     'alasan_penolakan' => $row->alasan_kepala ?? null,
+                    'has_pdf' => !empty($row->lampiran_pdf ?? $row->lampiran ?? $row->file_pendukung ?? null),
                 ]);
             }
         }
@@ -138,21 +143,23 @@ class PersetujuanController extends Controller
         $mobileConfigs = [
             'mobile_equipment_requests' => [
                 'kat' => 'ALAT',
-                'prefix' => 'EQP',
+                'prefix' => 'ALT',
                 'fk' => 'id_alat',
                 'join' => 'alats',
                 'pk' => 'id_alat',
                 'name' => 'name_alat',
                 'code' => 'kode_alat',
+                'pic_fk' => 'id_number_pic',
             ],
             'mobile_room_requests' => [
                 'kat' => 'RUANGAN',
-                'prefix' => 'ROM',
+                'prefix' => 'RNG',
                 'fk' => 'id_ruangan',
                 'join' => 'ruangans',
                 'pk' => 'id_ruangan',
                 'name' => 'name_ruangan',
                 'code' => 'kode_ruangan',
+                'pic_fk' => 'id_number',
             ],
         ];
 
@@ -162,14 +169,21 @@ class PersetujuanController extends Controller
             }
 
             $cols = Schema::getColumnListing($tbl);
-            $userFk = $this->findColumn($cols, ['id_peminjam', 'id_number_peminjam', 'id_number', 'id_user', 'user_id']);
+            $userFk = $this->findColumn($cols, ['requester_id_number', 'id_peminjam', 'id_number_peminjam', 'id_number', 'id_user', 'user_id']);
+            $assetFk = $this->findColumn($cols, ['equipment_id', 'room_id', $cfg['fk'], 'alat_id', 'ruangan_id']);
+            $picFk = $this->findColumn($cols, ['responsible_id_number', 'pic_id', 'id_number_pic']);
 
             $q = DB::table($tbl);
             if ($userFk && !empty($userCols)) {
                 $q->leftJoin('users as peminjam', "{$tbl}.{$userFk}", '=', "peminjam.{$userPk}");
             }
-            if (in_array($cfg['fk'], $cols, true) && Schema::hasTable($cfg['join'])) {
-                $q->leftJoin($cfg['join'], "{$tbl}.{$cfg['fk']}", '=', "{$cfg['join']}.{$cfg['pk']}");
+            if ($assetFk && Schema::hasTable($cfg['join'])) {
+                $q->leftJoin($cfg['join'], "{$tbl}.{$assetFk}", '=', "{$cfg['join']}.{$cfg['pk']}");
+            }
+            if ($picFk && !empty($userCols)) {
+                $q->leftJoin('users as pic_mobile', "{$tbl}.{$picFk}", '=', "pic_mobile.{$userPk}");
+            } elseif ($assetFk && Schema::hasTable($cfg['join']) && !empty($userCols)) {
+                $q->leftJoin('users as pic_mobile', "{$cfg['join']}.{$cfg['pic_fk']}", '=', "pic_mobile.{$userPk}");
             }
 
             $sel = ["{$tbl}.*"];
@@ -177,12 +191,13 @@ class PersetujuanController extends Controller
             $sel[] = ($userFk && !empty($userCols)) ? "peminjam.email as u_email" : DB::raw("NULL as u_email");
             $sel[] = ($userFk && $userRoleCol) ? "peminjam.{$userRoleCol} as u_role" : DB::raw("NULL as u_role");
             $sel[] = ($userFk && $userTelpCol) ? "peminjam.{$userTelpCol} as u_telp" : DB::raw("NULL as u_telp");
-            $sel[] = in_array($cfg['fk'], $cols, true) ? "{$cfg['join']}.{$cfg['name']} as aset_nama" : DB::raw("NULL as aset_nama");
-            $sel[] = in_array($cfg['fk'], $cols, true) ? "{$cfg['join']}.{$cfg['code']} as aset_kode" : DB::raw("NULL as aset_kode");
+            $sel[] = ($assetFk && Schema::hasTable($cfg['join'])) ? "{$cfg['join']}.{$cfg['name']} as aset_nama" : DB::raw("NULL as aset_nama");
+            $sel[] = ($assetFk && Schema::hasTable($cfg['join'])) ? "{$cfg['join']}.{$cfg['code']} as aset_kode" : DB::raw("NULL as aset_kode");
+            $sel[] = !empty($userCols) ? "pic_mobile.{$userNameCol} as pic_nama_join" : DB::raw("NULL as pic_nama_join");
 
             foreach ($q->select($sel)->orderByDesc($cols[0])->get() as $row) {
-                $rowId = $row->id ?? 0;
-                $tglRaw = $row->hari_tanggal ?? $row->tanggal_peminjaman ?? $row->tanggal_mulai ?? $row->tanggal ?? $row->created_at;
+                $rowId = $row->id ?? $row->id_peminjaman ?? 0;
+                $tglRaw = $row->booking_date ?? $row->hari_tanggal ?? $row->tanggal_peminjaman ?? $row->tanggal_mulai ?? $row->tanggal ?? $row->created_at;
                 $rawStatus = $row->status_persetujuan ?? $row->status ?? 'menunggu';
                 $stageInfo = $latestStages->get($tbl . '_' . $rowId);
 
@@ -190,29 +205,94 @@ class PersetujuanController extends Controller
                     'source' => $tbl,
                     'row_id' => $rowId,
                     'kategori' => $cfg['kat'],
-                    'kode' => $row->aset_kode ?? ('#' . $cfg['prefix'] . '-' . str_pad((string) $rowId, 6, '0', STR_PAD_LEFT)),
+                    'kode' => $row->aset_kode ?? ('#' . $cfg['prefix'] . '-' . str_pad((string) $rowId, 4, '0', STR_PAD_LEFT)),
                     'nama_aset' => $row->aset_nama ?? $row->nama_alat ?? $row->nama_ruangan ?? ($cfg['kat'] . ' #' . $rowId),
                     'peminjam' => $row->u_nama ?? $row->nama_peminjam ?? 'Peminjam Mobile',
                     'role' => ucfirst($row->u_role ?? 'Mahasiswa'),
                     'email' => $row->u_email ?? '-',
-                    'pic' => $row->penanggung_jawab ?? $row->nama_pj ?? '-',
+                    'pic' => $row->pic_nama_join ?? $row->penanggung_jawab ?? $row->nama_pj ?? '-',
                     'telp' => $row->u_telp ?? $row->no_telp ?? '-',
                     'tanggal' => $tglRaw ? Carbon::parse($tglRaw)->locale('id')->translatedFormat('l, d F Y') : '-',
-                    'waktu' => substr($row->jam_mulai ?? '08:00', 0, 5) . ' s/d ' . substr($row->jam_selesai ?? '10:00', 0, 5),
+                    'waktu' => substr($row->start_time ?? $row->jam_mulai ?? '08:00', 0, 5) . ' s/d ' . substr($row->end_time ?? $row->jam_selesai ?? '10:00', 0, 5),
                     'jenis' => $row->jenis_kegiatan ?? $row->kategori ?? 'praktikum',
-                    'kegiatan' => $row->name_kegiatan ?? $row->keperluan ?? $row->keterangan ?? '-',
+                    'kegiatan' => $row->activity ?? $row->name_kegiatan ?? $row->keperluan ?? $row->keterangan ?? '-',
                     'status' => $this->normalizeStatus($rawStatus),
                     'status_tahap' => $stageInfo->status_peminjaman ?? ucfirst($rawStatus),
+                    'tahap_terakhir' => $stageInfo->tahap ?? 'PJ',
                     'alasan_penolakan' => $row->alasan_penolakan ?? $row->alasan_tolak ?? $row->alasan_kepala ?? null,
+                    'has_pdf' => !empty($row->lampiran_pdf ?? $row->lampiran ?? $row->file_pendukung ?? null),
                 ]);
             }
         }
 
+        // Hitung indikator $stats sesuai tahap dan role yang sedang login
         $stats = [
-            'disetujui' => $items->where('status', 'Disetujui')->count(),
-            'menunggu' => $items->where('status', 'Menunggu')->count(),
-            'ditolak' => $items->where('status', 'Ditolak')->count(),
+            'disetujui' => 0,
+            'menunggu' => 0,
+            'ditolak' => 0,
+            'dibatalkan' => $items->where('status', 'Dibatalkan')->count(),
         ];
+
+        foreach ($items as $item) {
+            $status = $item['status'];
+            $tahap = strtolower(trim((string) ($item['tahap_terakhir'] ?? 'pj')));
+            $stTeks = strtolower(trim((string) ($item['status_tahap'] ?? '')));
+
+            if ($status === 'Dibatalkan') {
+                continue;
+            }
+
+            if ($currentRoleLabel === 'PJ') {
+                // Ditolak khusus oleh PJ
+                if ($status === 'Ditolak') {
+                    if (str_contains($stTeks, 'penanggung jawab') || str_contains($stTeks, 'pj')) {
+                        $stats['ditolak']++;
+                    }
+                }
+                // Menunggu PJ: tahap masih 'pj' atau belum ada notifikasi
+                elseif ($status === 'Menunggu' && ($tahap === 'pj' || $tahap === '')) {
+                    $stats['menunggu']++;
+                }
+                // Telah disetujui PJ: sudah lewat tahap PJ (berada di PIC / Admin SBUM / Selesai)
+                elseif (
+                    $status === 'Disetujui'
+                    || in_array($tahap, ['pic', 'admin sbum', 'selesai'], true)
+                    || str_contains($stTeks, 'disetujui pj')
+                ) {
+                    $stats['disetujui']++;
+                }
+            } elseif ($currentRoleLabel === 'PIC') {
+                // Ditolak khusus oleh PIC
+                if ($status === 'Ditolak') {
+                    if (str_contains($stTeks, 'pic')) {
+                        $stats['ditolak']++;
+                    }
+                }
+                // Menunggu PIC: sudah disetujui PJ dan sekarang tahapnya di 'pic'
+                elseif ($status === 'Menunggu' && $tahap === 'pic') {
+                    $stats['menunggu']++;
+                }
+                // Telah disetujui PIC: sudah lewat tahap PIC (berada di Admin SBUM / Selesai)
+                elseif (
+                    $status === 'Disetujui'
+                    || in_array($tahap, ['admin sbum', 'selesai'], true)
+                    || str_contains($stTeks, 'disetujui pic')
+                ) {
+                    $stats['disetujui']++;
+                }
+            } else {
+                // Khusus Admin SBUM & Kepala SBUM
+                if ($status === 'Ditolak') {
+                    if (str_contains($stTeks, 'admin') || str_contains($stTeks, 'kepala')) {
+                        $stats['ditolak']++;
+                    }
+                } elseif ($status === 'Menunggu' && in_array($tahap, ['admin sbum', 'admin', 'kepala sbum'], true)) {
+                    $stats['menunggu']++;
+                } elseif ($status === 'Disetujui' || $tahap === 'selesai') {
+                    $stats['disetujui']++;
+                }
+            }
+        }
 
         return view($viewName, compact('items', 'stats', 'currentRoleLabel'));
     }
@@ -222,12 +302,15 @@ class PersetujuanController extends Controller
         $request->validate([
             'source' => 'required|string|in:peminjaman,mobile_equipment_requests,mobile_room_requests',
             'row_id' => 'required',
-            'aksi' => 'required|string|in:setujui,tolak',
+            'aksi' => 'required|string|in:setujui,tolak,batalkan',
             'alasan_penolakan' => 'nullable|string|max:1000',
         ]);
 
-        if ($request->aksi === 'tolak' && blank($request->alasan_penolakan)) {
-            return back()->with('error', 'Alasan penolakan wajib diisi sebelum menolak pengajuan.');
+        if (in_array($request->aksi, ['tolak', 'batalkan'], true) && blank($request->alasan_penolakan)) {
+            $pesan = $request->aksi === 'batalkan'
+                ? 'Alasan pembatalan wajib diisi sebelum membatalkan peminjaman.'
+                : 'Alasan penolakan wajib diisi sebelum menolak pengajuan.';
+            return back()->with('error', $pesan);
         }
 
         $table = $request->source;
@@ -238,7 +321,7 @@ class PersetujuanController extends Controller
         $cols = Schema::getColumnListing($table);
         $pkCol = $table === 'peminjaman' ? 'id_peminjaman' : ($this->findColumn($cols, ['id_peminjaman', 'id']) ?? 'id');
         $statusCol = $table === 'peminjaman' ? 'status_persetujuan' : ($this->findColumn($cols, ['status_persetujuan', 'status']) ?? 'status');
-        $userFkCol = $table === 'peminjaman' ? 'id_peminjam' : $this->findColumn($cols, ['id_peminjam', 'id_number_peminjam', 'id_number', 'id_user', 'user_id']);
+        $userFkCol = $table === 'peminjaman' ? 'id_peminjam' : $this->findColumn($cols, ['requester_id_number', 'id_peminjam', 'id_number_peminjam', 'id_number', 'id_user', 'user_id']);
         $alasanCol = $this->findColumn($cols, ['alasan_penolakan', 'alasan_tolak', 'alasan_kepala', 'alasan', 'catatan_penolakan', 'catatan']);
 
         $row = DB::table($table)->where($pkCol, $request->row_id)->first();
@@ -257,10 +340,17 @@ class PersetujuanController extends Controller
         };
 
         $isApproved = $request->aksi === 'setujui';
+        $isCancelled = $request->aksi === 'batalkan';
         $alasanText = trim((string) $request->alasan_penolakan);
 
         // Sesuaikan nilai ENUM untuk tabel `peminjaman`: enum('menunggu','disetujui','ditolak','dibatalkan')
-        if (!$isApproved) {
+        if ($isCancelled) {
+            $tahapLabel = 'Dibatalkan';
+            $statusTeks = "Dibatalkan oleh {$approver}";
+            $judulNotif = 'Peminjaman Dibatalkan';
+            $pesanNotif = "Peminjaman Anda dibatalkan oleh {$approver}. Alasan: {$alasanText}";
+            $dbStatusVal = ($table === 'peminjaman') ? 'dibatalkan' : 'Dibatalkan';
+        } elseif (!$isApproved) {
             $tahapLabel = 'Ditolak';
             $statusTeks = "Ditolak oleh {$approver}";
             $judulNotif = 'Pengajuan Peminjaman Ditolak';
@@ -288,9 +378,9 @@ class PersetujuanController extends Controller
             }
         }
 
-        // 1. Update tabel pengajuan beserta alasan penolakan
+        // 1. Update tabel pengajuan beserta alasan penolakan / pembatalan
         $updateData = [$statusCol => $dbStatusVal];
-        if (!$isApproved && $alasanCol) {
+        if ((!$isApproved || $isCancelled) && $alasanCol) {
             $updateData[$alasanCol] = $alasanText;
         }
         if (in_array('diubah_pada', $cols, true)) {
@@ -302,7 +392,30 @@ class PersetujuanController extends Controller
 
         DB::table($table)->where($pkCol, $request->row_id)->update($updateData);
 
-        // 2. Simpan riwayat tahap, alasan penolakan & notifikasi untuk aplikasi mobile
+        // 1b. Kembalikan stok alat otomatis jika pengajuan ditolak / dibatalkan
+        $statusLama = strtolower((string) ($row->{$statusCol} ?? 'menunggu'));
+        $sudahDikembalikanSebelumnya = in_array($statusLama, ['ditolak', 'dibatalkan', 'selesai', 'dikembalikan'], true);
+
+        if (
+            $table === 'peminjaman'
+            && !empty($row->id_alat)
+            && !$sudahDikembalikanSebelumnya
+            && ($isCancelled || !$isApproved)
+        ) {
+            $qtyKembali = (int) ($row->jumlah ?? 1);
+            $alat = DB::table('alats')->where('id_alat', $row->id_alat)->first();
+
+            if ($alat) {
+                $stokBaru = (int) ($alat->stok ?? 0) + $qtyKembali;
+                DB::table('alats')->where('id_alat', $row->id_alat)->update([
+                    'stok' => $stokBaru,
+                    'status_alat' => 'tersedia',
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        // 2. Simpan riwayat tahap, alasan penolakan/pembatalan & notifikasi untuk aplikasi mobile
         if (Schema::hasTable('notifikasis')) {
             $idPeminjam = $userFkCol ? ($row->{$userFkCol} ?? null) : null;
 
@@ -321,5 +434,51 @@ class PersetujuanController extends Controller
         }
 
         return back()->with('success', "Status diperbarui: {$statusTeks} (Notifikasi terkirim ke peminjam).");
+    }
+
+    public function lihatPdf(string $source, $id)
+    {
+        $allowed = ['peminjaman', 'mobile_equipment_requests', 'mobile_room_requests'];
+        if (!in_array($source, $allowed, true) || !Schema::hasTable($source)) {
+            abort(404, 'Sumber data tidak ditemukan.');
+        }
+
+        $cols = Schema::getColumnListing($source);
+        $pkCol = $source === 'peminjaman'
+            ? 'id_peminjaman'
+            : ($this->findColumn($cols, ['id_peminjaman', 'id']) ?? 'id');
+
+        $row = DB::table($source)->where($pkCol, $id)->first();
+        if (!$row) {
+            abort(404, 'Data peminjaman tidak ditemukan.');
+        }
+
+        $pdfCol = $this->findColumn($cols, ['lampiran_pdf', 'lampiran', 'file_pendukung']);
+        if (!$pdfCol || empty($row->{$pdfCol})) {
+            abort(404, 'Berkas PDF tidak tersedia.');
+        }
+
+        $rawValue = $row->{$pdfCol};
+
+        // Jika berupa path file di storage
+        if (str_ends_with(strtolower($rawValue), '.pdf') && strlen($rawValue) < 255) {
+            $path = storage_path('app/public/' . ltrim($rawValue, '/'));
+            if (file_exists($path)) {
+                return response()->file($path, ['Content-Type' => 'application/pdf']);
+            }
+        }
+
+        // Bersihkan prefix data URI jika ada, lalu decode base64
+        $cleanBase64 = preg_replace('/^data:application\/pdf;base64,/', '', trim($rawValue));
+        $pdfBinary = base64_decode($cleanBase64, true);
+
+        if ($pdfBinary === false) {
+            abort(422, 'Format berkas PDF tidak valid.');
+        }
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="lampiran-peminjaman-' . $id . '.pdf"',
+        ]);
     }
 }

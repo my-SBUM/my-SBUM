@@ -65,7 +65,7 @@ void main() {
       expect(request.url.path, '/api/equipment-requests');
       expect(request.headers['Authorization'], 'Bearer token-uji');
       return http.Response(
-        '{"data":[{"id":12,"equipment_name":"Kamera","equipment_code":"ALT-008","activity":"Dokumentasi kegiatan","date":"2026-12-08","start_time":"09:00:00","end_time":"11:30:00","status":"menunggu","quantity":1,"responsible_name":"Dosen Aktif","reason":null,"approval_stages":[{"stage":"Penanggung Jawab","status":"menunggu"},{"stage":"PIC","status":"menunggu"},{"stage":"Admin SBUM","status":"menunggu"}],"rejected_by":null}]}',
+        '{"data":[{"id":12,"equipment_name":"Kamera","equipment_code":"ALT-008","image_url":"http://127.0.0.1:8000/api/alats/8/image","equipment_location":"Gudang Utama","equipment_stock":5,"equipment_description":"Kamera dokumentasi","equipment_pic_name":"PIC Alat","equipment_pic_phone":"081234567890","activity":"Dokumentasi kegiatan","date":"2026-12-08","start_time":"09:00:00","end_time":"11:30:00","status":"menunggu","quantity":1,"responsible_name":"Dosen Aktif","reason":null,"approval_stages":[{"stage":"Penanggung Jawab","status":"menunggu"},{"stage":"PIC","status":"menunggu"},{"stage":"Admin SBUM","status":"menunggu"}],"rejected_by":null}]}',
         200,
       );
     });
@@ -83,6 +83,14 @@ void main() {
       'Dokumentasi kegiatan • 1 unit • Penanggung jawab: Dosen Aktif',
     );
     expect(requests.single.quantity, 1);
+    expect(
+      requests.single.equipmentImageUrl,
+      'http://127.0.0.1:8000/api/alats/8/image',
+    );
+    expect(requests.single.equipmentCode, 'ALT-008');
+    expect(requests.single.equipmentLocation, 'Gudang Utama');
+    expect(requests.single.equipmentStock, 5);
+    expect(requests.single.equipmentPicName, 'PIC Alat');
     expect(requests.single.status, 'Menunggu');
     expect(requests.single.isRoom, isFalse);
     expect(requests.single.approvalStages.map((stage) => stage.status), [

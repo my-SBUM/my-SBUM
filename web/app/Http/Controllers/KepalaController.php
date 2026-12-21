@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 class KepalaController extends Controller
 {
@@ -15,7 +16,11 @@ class KepalaController extends Controller
     {
         $search = $request->input('search');
 
-        $totalActive = DB::table('users')->count();
+        $hasIsActive = Schema::hasColumn('users', 'is_active');
+
+        $totalActive = $hasIsActive
+            ? DB::table('users')->where('is_active', 1)->count()
+            : DB::table('users')->count();
 
         $picCount = DB::table('users')
             ->where('role', 'pic')
@@ -25,10 +30,12 @@ class KepalaController extends Controller
             ->where('role', 'lecturer')
             ->count();
 
-        $inactiveCount = 0;
+        $inactiveCount = $hasIsActive
+            ? DB::table('users')->where('is_active', 0)->count()
+            : 0;
 
         $query = DB::table('users')
-            ->whereIn('role', ['admin', 'pic', 'kepala']);
+            ->whereIn('role', ['admin', 'pic', 'kepala', 'lecturer']);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -80,8 +87,7 @@ class KepalaController extends Controller
             // 2. Hash password yang diinputkan
             $hashedPassword = Hash::make($request->password);
 
-            // Simpan ke tabel users (Tanpa kolom department untuk menghindari error 1054)
-            DB::table('users')->insert([
+            $insertData = [
                 'id_number' => $request->id_number,
                 'name' => $request->name,
                 'email' => $request->email,
@@ -90,7 +96,14 @@ class KepalaController extends Controller
                 'role' => 'admin', // Role default admin SBUM
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ];
+
+            if (Schema::hasColumn('users', 'is_active')) {
+                $insertData['is_active'] = 1;
+            }
+
+            // Simpan ke tabel users (Tanpa kolom department untuk menghindari error 1054)
+            DB::table('users')->insert($insertData);
 
             DB::commit();
 
@@ -100,5 +113,49 @@ class KepalaController extends Controller
             DB::rollBack();
             return back()->withInput()->with('error', 'Gagal menyimpan data admin: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Memperbarui status akun admin (nama & NIP/NIM terkunci)
+     */
+    public function updateAdmin(Request $request, $id)
+    {
+        $request->validate([
+            'is_active' => 'required|in:0,1',
+        ]);
+
+        $admin = DB::table('users')->where('id_number', $id)->first();
+        if (!$admin) {
+            return back()->with('error', 'Data admin tidak ditemukan.');
+        }
+
+        if (!Schema::hasColumn('users', 'is_active')) {
+            return back()->with('error', 'Kolom is_active belum tersedia di tabel users.');
+        }
+
+        DB::table('users')
+            ->where('id_number', $id)
+            ->update([
+                'is_active' => (int) $request->is_active,
+                'updated_at' => now(),
+            ]);
+
+        return back()->with('success', 'Status akun admin berhasil diperbarui.');
+    }
+
+    /**
+     * Menghapus akun admin dari database
+     */
+    public function destroyAdmin($id)
+    {
+        $deleted = DB::table('users')
+            ->where('id_number', $id)
+            ->delete();
+
+        if (!$deleted) {
+            return back()->with('error', 'Data admin tidak ditemukan atau sudah dihapus.');
+        }
+
+        return back()->with('success', 'Akun admin berhasil dihapus.');
     }
 }

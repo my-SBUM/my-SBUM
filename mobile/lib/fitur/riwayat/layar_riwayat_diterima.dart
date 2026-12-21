@@ -42,7 +42,9 @@ class DiterimaScreen extends StatelessWidget {
     final requestPic = record?.pic;
     final imageUrl = record == null
         ? detail.imageUrl
-        : record!.roomImageUrl ?? '';
+        : record!.isRoom
+        ? record!.roomImageUrl ?? ''
+        : record!.equipmentImageUrl ?? '';
     final capacity = record == null
         ? detail.capacity
         : record!.capacity != null && record!.capacity! > 0
@@ -255,65 +257,130 @@ class DiterimaScreen extends StatelessWidget {
                         const SizedBox(height: 20),
 
                         // Kartu kapasitas, lokasi, fasilitas
-                        _Card(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _InfoRow(
-                                icon: Icons.people_outline_rounded,
-                                label: 'Kapasitas',
-                                value: capacity,
-                              ),
-                              const _CardDivider(),
-                              _InfoRow(
-                                icon: Icons.apartment_outlined,
-                                label: 'Lokasi',
-                                value: location,
-                              ),
-                              const _CardDivider(),
-                              const Row(
-                                children: [
-                                  Icon(
-                                    Icons.checklist_rounded,
-                                    size: 24,
-                                    color: _C.green,
-                                  ),
-                                  SizedBox(width: 14),
-                                  Text(
-                                    'Fasilitas Ruangan',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      color: _C.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 38),
-                                child: Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
+                        if (record != null && !record!.isRoom)
+                          _Card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _InfoRow(
+                                  icon: Icons.qr_code_rounded,
+                                  label: 'Kode Alat',
+                                  value: record!.equipmentCode ?? '-',
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.inventory_2_outlined,
+                                  label: 'Jumlah Dipinjam',
+                                  value: record!.quantity != null
+                                      ? '${record!.quantity} unit'
+                                      : 'Belum tersedia',
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.apartment_outlined,
+                                  label: 'Lokasi Penyimpanan',
+                                  value:
+                                      record!.equipmentLocation ??
+                                      'Belum tersedia',
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.badge_outlined,
+                                  label: 'Nama PIC',
+                                  value:
+                                      record!.equipmentPicName ??
+                                      'Belum tersedia',
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.phone_outlined,
+                                  label: 'No. HP PIC',
+                                  value:
+                                      record!.equipmentPicPhone ??
+                                      'Belum tersedia',
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.description_outlined,
+                                  label: 'Deskripsi',
+                                  value:
+                                      record!.equipmentDescription ??
+                                      'Belum ada deskripsi',
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          _Card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _InfoRow(
+                                  icon: Icons.qr_code_rounded,
+                                  label: 'Kode Ruangan',
+                                  value: record == null
+                                      ? '-'
+                                      : (RegExp(r'\(([^)]+)\)\s*$')
+                                                .firstMatch(record!.title)
+                                                ?.group(1) ??
+                                            '-'),
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.people_outline_rounded,
+                                  label: 'Kapasitas',
+                                  value: capacity,
+                                ),
+                                const _CardDivider(),
+                                _InfoRow(
+                                  icon: Icons.apartment_outlined,
+                                  label: 'Lokasi',
+                                  value: location,
+                                ),
+                                const _CardDivider(),
+                                const Row(
                                   children: [
-                                    for (final facility in facilities)
-                                      _FacilityChip(label: facility),
+                                    Icon(
+                                      Icons.checklist_rounded,
+                                      size: 24,
+                                      color: _C.green,
+                                    ),
+                                    SizedBox(width: 14),
+                                    Text(
+                                      'Fasilitas Ruangan',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        color: _C.muted,
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              ),
-                              if (facilities.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.only(left: 38),
-                                  child: Text(
-                                    'Belum ada fasilitas terdaftar',
-                                    style: TextStyle(
-                                      color: _C.muted,
-                                      fontSize: 13,
-                                    ),
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 38),
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final facility in facilities)
+                                        _FacilityChip(label: facility),
+                                    ],
                                   ),
                                 ),
-                            ],
+                                if (facilities.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 38),
+                                    child: Text(
+                                      'Belum ada fasilitas terdaftar',
+                                      style: TextStyle(
+                                        color: _C.muted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 20),
 
                         // Kartu informasi peminjam

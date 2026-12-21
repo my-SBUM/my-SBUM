@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -171,11 +170,9 @@ class MobileRoomRequestTest extends TestCase
             ->assertJsonPath('data.0.name', 'Dosen Aktif');
     }
 
-    public function test_authenticated_borrower_can_save_a_room_request_and_pdf(): void
+    public function test_authenticated_borrower_can_save_a_room_request_without_pdf(): void
     {
         $date = now()->addDay()->toDateString();
-        $pdfContents = "%PDF-1.4\nIsi PDF untuk tes\n%%EOF";
-
         $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
             ->post('/api/room-requests', [
                 'room_id' => 8,
@@ -186,10 +183,6 @@ class MobileRoomRequestTest extends TestCase
                 'start_time' => '09:00',
                 'end_time' => '11:30',
                 'notes' => 'Kegiatan mahasiswa',
-                'attachment' => UploadedFile::fake()->createWithContent(
-                    'surat-izin.pdf',
-                    $pdfContents,
-                ),
             ], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('message', 'Pengajuan ruangan berhasil disimpan.')
@@ -235,7 +228,6 @@ class MobileRoomRequestTest extends TestCase
         $this->assertSame(150, $request->duration_minutes);
         $this->assertSame('Kegiatan mahasiswa', $request->notes);
         $this->assertSame('menunggu', $request->status);
-        $this->assertSame($pdfContents, $request->attachment_content);
     }
 
     public function test_room_request_rejects_non_lecturer_responsible_person(): void
@@ -363,6 +355,41 @@ class MobileRoomRequestTest extends TestCase
             ->assertJsonPath('data.0.approval_stages.1.status', 'disetujui')
             ->assertJsonPath('data.0.approval_stages.2.status', 'disetujui')
             ->assertJsonPath('data.0.responsible_name', 'Dosen Aktif');
+    }
+
+    public function test_borrower_can_see_head_cancellation_reason_in_room_history(): void
+    {
+        $date = now()->addDay()->toDateString();
+        $peminjamanId = DB::table('peminjaman')->insertGetId([
+            'name_kegiatan' => 'Seminar',
+            'jenis_kegiatan' => 'akademik',
+            'hari_tanggal' => $date,
+            'jam_mulai' => '09:00:00',
+            'jam_selesai' => '11:00:00',
+            'status_persetujuan' => 'dibatalkan',
+            'id_peminjam' => 10001,
+            'id_ruangan' => 8,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'id_peminjaman');
+        DB::table('notifikasis')->insert([
+            'id_peminjam' => '10001',
+            'sumber_tabel' => 'peminjaman',
+            'id_referensi' => (string) $peminjamanId,
+            'tahap' => 'Dibatalkan',
+            'status_peminjaman' => 'Dibatalkan oleh Kepala SBUM',
+            'judul' => 'Peminjaman Dibatalkan',
+            'pesan' => 'Peminjaman Anda dibatalkan oleh Kepala SBUM. Alasan: Jadwal kepala berubah.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
+            ->getJson('/api/room-requests')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'dibatalkan')
+            ->assertJsonPath('data.0.rejected_by', 'Kepala SBUM')
+            ->assertJsonPath('data.0.reason', 'Jadwal kepala berubah.');
     }
 
     public function test_borrower_can_see_rejection_stage_and_reason_in_room_history(): void

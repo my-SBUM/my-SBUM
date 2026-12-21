@@ -173,12 +173,25 @@
                             ? 'data:image/jpeg;base64,' . base64_encode($ruangan->path_foto)
                             : '';
 
+                        // Ambil nama gedung murni dari lokasi_teks sebagai fallback terakhir
+                        $gedungDariLokasi = !empty($ruangan->lokasi_teks)
+                            ? trim(preg_replace('/\s*Lt\.?\s*\d+.*$/i', '', $ruangan->lokasi_teks))
+                            : '';
+
+                        $namaGedungMurni = $ruangan->nama_gedung_asli
+                            ?? $ruangan->name_gedung
+                            ?? $ruangan->gedung?->name_gedung
+                            ?? $gedungDariLokasi;
+
                         $editPayload = [
                             'action' => route('kelola.ruangan.update', $ruangan->id_ruangan),
                             'kode_ruangan' => $ruangan->kode_ruangan,
                             'name_ruangan' => $ruangan->name_ruangan,
-                            'nama_gedung' => $ruangan->nama_gedung ?? ($ruangan->gedung->nama_gedung ?? ''),
-                            'nomor_lantai' => $ruangan->nomor_lantai ?? ($ruangan->lantai->nomor_lantai ?? ''),
+                            'nama_gedung' => $namaGedungMurni,
+                            'nomor_lantai' => $ruangan->nomor_lantai
+                                ?? $ruangan->lantai?->nomor_lantai
+                                ?? $ruangan->lantai
+                                ?? '',
                             'kapasitas' => $ruangan->kapasitas,
                             'id_number' => (string) ($ruangan->id_number ?? ($ruangan->id_number_pic ?? '')),
                             'status_ruangan' => $ruangan->status_ruangan,
@@ -188,94 +201,96 @@
                         ];
                     @endphp
 
-                        <div data-status="{{ $ruangan->status_ruangan }}" onclick="openModalEdit(@js($editPayload))"
-                            class="ruangan-card bg-white rounded-2xl border border-gray-100 hover:border-[#006A4E]/40 overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.02)] hover:shadow-md transition-all flex flex-col justify-between cursor-pointer group">
-                            <div>
-                                <div class="relative h-44 w-full bg-gray-100">
-                                    @if(!empty($ruangan->path_foto))
-                                        <img src="{{ $fotoDataUri }}" alt="{{ $ruangan->name_ruangan }}"
-                                            class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300">
-                                    @else
-                                        <div
-                                            class="w-full h-full flex flex-col items-center justify-center bg-emerald-50/60 text-[#006A4E]/40">
-                                            <i class="fa-regular fa-building text-4xl mb-1"></i>
-                                            <span class="text-[10px] font-medium">Tidak ada foto</span>
-                                        </div>
-                                    @endif
-
-                                    @if($ruangan->status_ruangan === 'tersedia')
-                                        <span
-                                            class="absolute top-3 right-3 px-2.5 py-1 bg-emerald-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tersedia
-                                        </span>
-                                    @else
-                                        <span
-                                            class="absolute top-3 right-3 px-2.5 py-1 bg-rose-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tidak Tersedia
-                                        </span>
-                                    @endif
-
-                                    <span
-                                        class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-                                        <i class="fa-solid fa-building text-[9px]"></i> {{ $ruangan->lokasi_teks }}
-                                    </span>
-
-                                    <span
-                                        class="absolute bottom-3 right-3 bg-white/90 text-gray-800 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">
-                                        {{ $ruangan->kode_ruangan }}
-                                    </span>
-                                </div>
-
-                                <div class="p-5 space-y-3">
-                                    <div>
-                                        <h3 class="font-bold text-gray-800 text-sm group-hover:text-[#006A4E] transition-colors">
-                                            {{ $ruangan->name_ruangan }}
-                                        </h3>
-                                        <p class="text-[11px] text-gray-400 mt-0.5 line-clamp-2">
-                                            {{ !empty($ruangan->deskripsi_teks) ? $ruangan->deskripsi_teks : 'Tidak ada deskripsi ruangan.' }}
-                                        </p>
+                    <div data-status="{{ $ruangan->status_ruangan }}" onclick="openModalEdit(@js($editPayload))"
+                        class="ruangan-card bg-white rounded-2xl border border-gray-100 hover:border-[#006A4E]/40 overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.02)] hover:shadow-md transition-all flex flex-col justify-between cursor-pointer group">
+                        <div>
+                            <div class="relative h-44 w-full bg-gray-100">
+                                @if(!empty($ruangan->path_foto))
+                                    <img src="{{ $fotoDataUri }}" alt="{{ $ruangan->name_ruangan }}"
+                                        class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300">
+                                @else
+                                    <div
+                                        class="w-full h-full flex flex-col items-center justify-center bg-emerald-50/60 text-[#006A4E]/40">
+                                        <i class="fa-regular fa-building text-4xl mb-1"></i>
+                                        <span class="text-[10px] font-medium">Tidak ada foto</span>
                                     </div>
+                                @endif
 
-                                    <div class="space-y-1 text-[11px] text-gray-500">
-                                        <p class="flex items-center gap-2">
-                                            <i class="fa-regular fa-user text-gray-400 w-3.5"></i>
-                                            PIC: <strong class="text-gray-700">{{ $ruangan->pic_name }}</strong>
-                                        </p>
-                                        <p class="flex items-center gap-2">
-                                            <i class="fa-solid fa-users text-gray-400 w-3.5"></i>
-                                            Kapasitas: <strong class="text-gray-700">{{ $ruangan->kapasitas }} orang</strong>
-                                        </p>
-                                    </div>
+                                @if($ruangan->status_ruangan === 'tersedia')
+                                    <span
+                                        class="absolute top-3 right-3 px-2.5 py-1 bg-emerald-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tersedia
+                                    </span>
+                                @else
+                                    <span
+                                        class="absolute top-3 right-3 px-2.5 py-1 bg-rose-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tidak Tersedia
+                                    </span>
+                                @endif
 
-                                    @if(count($daftarFasilitas) > 0)
-                                        <div class="flex flex-wrap gap-1.5 pt-1">
-                                            @foreach($daftarFasilitas as $item)
-                                                <span
-                                                    class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-semibold rounded">
-                                                    {{ $item }}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    @endif
-                                </div>
+                                <span
+                                    class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                                    <i class="fa-solid fa-building text-[9px]"></i>
+                                    {{ $namaGedungMurni }}{{ !empty($ruangan->nomor_lantai) ? ' Lt. ' . $ruangan->nomor_lantai : '' }}
+                                </span>
+
+                                <span
+                                    class="absolute bottom-3 right-3 bg-white/90 text-gray-800 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">
+                                    {{ $ruangan->kode_ruangan }}
+                                </span>
                             </div>
 
-                            <!-- Tombol Aksi Edit & Hapus -->
-                            <div class="p-5 pt-0 flex items-center gap-2">
-                                <button type="button" onclick="event.stopPropagation(); openModalEdit(@js($editPayload))"
-                                    class="flex-grow bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold py-2.5 rounded-xl transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5">
-                                    <i class="fa-regular fa-pen-to-square"></i>
-                                    <span>Edit Ruangan</span>
-                                </button>
+                            <div class="p-5 space-y-3">
+                                <div>
+                                    <h3
+                                        class="font-bold text-gray-800 text-sm group-hover:text-[#006A4E] transition-colors">
+                                        {{ $ruangan->name_ruangan }}
+                                    </h3>
+                                    <p class="text-[11px] text-gray-400 mt-0.5 line-clamp-2">
+                                        {{ !empty($ruangan->deskripsi_teks) ? $ruangan->deskripsi_teks : 'Tidak ada deskripsi ruangan.' }}
+                                    </p>
+                                </div>
 
-                                <button type="button" title="Hapus Ruangan"
-                                    onclick="event.stopPropagation(); openModalHapus(@js(route('kelola.ruangan.destroy', $ruangan->id_ruangan)), @js($ruangan->name_ruangan), @js($ruangan->kode_ruangan))"
-                                    class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
-                                    <i class="fa-regular fa-trash-can"></i>
-                                    <span>Hapus</span>
-                                </button>
+                                <div class="space-y-1 text-[11px] text-gray-500">
+                                    <p class="flex items-center gap-2">
+                                        <i class="fa-regular fa-user text-gray-400 w-3.5"></i>
+                                        PIC: <strong class="text-gray-700">{{ $ruangan->id_number ?? '-' }}</strong>
+                                    </p>
+                                    <p class="flex items-center gap-2">
+                                        <i class="fa-solid fa-users text-gray-400 w-3.5"></i>
+                                        Kapasitas: <strong class="text-gray-700">{{ $ruangan->kapasitas }} orang</strong>
+                                    </p>
+                                </div>
+
+                                @if(count($daftarFasilitas) > 0)
+                                    <div class="flex flex-wrap gap-1.5 pt-1">
+                                        @foreach($daftarFasilitas as $item)
+                                            <span
+                                                class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-semibold rounded">
+                                                {{ $item }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
                         </div>
+
+                        <!-- Tombol Aksi Edit & Hapus -->
+                        <div class="p-5 pt-0 flex items-center gap-2">
+                            <button type="button" onclick="event.stopPropagation(); openModalEdit(@js($editPayload))"
+                                class="flex-grow bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold py-2.5 rounded-xl transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                                <span>Edit Ruangan</span>
+                            </button>
+
+                            <button type="button" title="Hapus Ruangan"
+                                onclick="event.stopPropagation(); openModalHapus(@js(route('kelola.ruangan.destroy', $ruangan->id_ruangan)), @js($ruangan->name_ruangan), @js($ruangan->kode_ruangan))"
+                                class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fa-regular fa-trash-can"></i>
+                                <span>Hapus</span>
+                            </button>
+                        </div>
+                    </div>
                 @empty
                     <div class="col-span-full bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                         <div
@@ -369,13 +384,15 @@
                             <!-- Baris 1: Kode + Nama Ruangan -->
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                 <div>
-                                    <label for="kode_ruangan" class="block text-xs font-semibold text-gray-700 mb-1">
-                                        Kode <span class="text-rose-500">*</span>
+                                    <label for="kode_ruangan"
+                                        class="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                                        <span>Kode Ruangan</span>
+                                        <span class="text-[10px] font-medium text-gray-400 flex items-center gap-1">
+                                        </span>
                                     </label>
                                     <input type="text" name="kode_ruangan" id="kode_ruangan"
-                                        value="{{ old('form_mode') === 'create' ? old('kode_ruangan') : '' }}" required
-                                        placeholder="RAG-104"
-                                        class="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl text-gray-800 focus:outline-none focus:border-[#006A4E] focus:bg-white transition uppercase">
+                                        value="{{ $autoKodeRuangan ?? 'RNG-001' }}" readonly
+                                        class="w-full px-3.5 py-2 text-xs font-semibold bg-gray-100 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed focus:outline-none uppercase">
                                 </div>
 
                                 <div class="sm:col-span-2">
@@ -435,7 +452,8 @@
                                         </option>
                                         @forelse($pics ?? [] as $pic)
                                             <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'create' ? old('id_number') : '') == $pic->id_number ? 'selected' : '' }}>
-                                                {{ $pic->nama_pic }} ({{ $pic->id_number }})
+                                                {{ $pic->nama_pic ?? $pic->nama ?? $pic->name ?? '-' }}
+                                                ({{ $pic->id_number }})
                                             </option>
                                         @empty
                                             <option value="" disabled>Belum ada user dengan posisi PIC</option>
@@ -503,16 +521,6 @@
 
                         </div>
                     </div>
-
-                    <!-- Kotak Informasi Kode Ruangan -->
-                    <div
-                        class="flex items-start sm:items-center gap-3 px-4 py-3 rounded-xl bg-[#ECFDF5] border border-emerald-200/80 text-[#065F46]">
-                        <i class="fa-solid fa-circle-info text-[#006A4E] text-sm mt-0.5 sm:mt-0 shrink-0"></i>
-                        <p class="text-xs leading-relaxed">
-                            Pastikan <strong class="font-bold">Kode Ruangan</strong> unik dan belum terdaftar sebelumnya
-                            agar mudah dilacak saat peminjaman.
-                        </p>
-                    </div>
                 </div>
 
                 <!-- Modal Footer -->
@@ -551,7 +559,8 @@
                     <div>
                         <h3 class="text-base font-bold text-gray-800 leading-tight">Edit Data Ruangan</h3>
                         <p class="text-[11px] text-gray-400">
-                            Perbarui informasi ruangan: <span id="editSubtitleRuangan" class="font-semibold text-[#006A4E]">-</span>
+                            Perbarui informasi ruangan: <span id="editSubtitleRuangan"
+                                class="font-semibold text-[#006A4E]">-</span>
                         </p>
                     </div>
                 </div>
@@ -612,16 +621,20 @@
                             <!-- Baris 1: Kode + Nama Ruangan -->
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                 <div>
-                                    <label for="edit_kode_ruangan" class="block text-xs font-semibold text-gray-700 mb-1">
-                                        Kode <span class="text-rose-500">*</span>
+                                    <label for="edit_kode_ruangan"
+                                        class="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                                        <span>Kode Ruangan</span>
+                                        <span class="text-[10px] font-medium text-gray-400 flex items-center gap-1">
+                                        </span>
                                     </label>
                                     <input type="text" name="kode_ruangan" id="edit_kode_ruangan"
-                                        value="{{ old('form_mode') === 'edit' ? old('kode_ruangan') : '' }}" required
-                                        class="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl text-gray-800 focus:outline-none focus:border-[#006A4E] focus:bg-white transition uppercase">
+                                        value="{{ old('form_mode') === 'edit' ? old('kode_ruangan') : '' }}" readonly
+                                        class="w-full px-3.5 py-2 text-xs font-semibold bg-gray-100 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed focus:outline-none uppercase">
                                 </div>
 
                                 <div class="sm:col-span-2">
-                                    <label for="edit_name_ruangan" class="block text-xs font-semibold text-gray-700 mb-1">
+                                    <label for="edit_name_ruangan"
+                                        class="block text-xs font-semibold text-gray-700 mb-1">
                                         Nama Ruangan <span class="text-rose-500">*</span>
                                     </label>
                                     <input type="text" name="name_ruangan" id="edit_name_ruangan"
@@ -633,7 +646,8 @@
                             <!-- Baris 2: Gedung + Lantai + Kapasitas -->
                             <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
                                 <div class="sm:col-span-2">
-                                    <label for="edit_nama_gedung" class="block text-xs font-semibold text-gray-700 mb-1">
+                                    <label for="edit_nama_gedung"
+                                        class="block text-xs font-semibold text-gray-700 mb-1">
                                         Gedung <span class="text-rose-500">*</span>
                                     </label>
                                     <input type="text" name="nama_gedung" id="edit_nama_gedung"
@@ -642,7 +656,8 @@
                                 </div>
 
                                 <div>
-                                    <label for="edit_nomor_lantai" class="block text-xs font-semibold text-gray-700 mb-1">
+                                    <label for="edit_nomor_lantai"
+                                        class="block text-xs font-semibold text-gray-700 mb-1">
                                         Lantai <span class="text-rose-500">*</span>
                                     </label>
                                     <input type="number" name="nomor_lantai" id="edit_nomor_lantai" min="1"
@@ -671,7 +686,8 @@
                                         <option value="" disabled>-- Pilih Nama PIC --</option>
                                         @forelse($pics ?? [] as $pic)
                                             <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'edit' ? old('id_number') : '') == $pic->id_number ? 'selected' : '' }}>
-                                                {{ $pic->nama_pic }} ({{ $pic->id_number }})
+                                                {{ $pic->nama_pic ?? $pic->nama ?? $pic->name ?? '-' }}
+                                                ({{ $pic->id_number }})
                                             </option>
                                         @empty
                                             <option value="" disabled>Belum ada user dengan posisi PIC</option>
@@ -680,7 +696,8 @@
                                 </div>
 
                                 <div>
-                                    <label for="edit_status_ruangan" class="block text-xs font-semibold text-gray-700 mb-1">
+                                    <label for="edit_status_ruangan"
+                                        class="block text-xs font-semibold text-gray-700 mb-1">
                                         Status <span class="text-rose-500">*</span>
                                     </label>
                                     <select name="status_ruangan" id="edit_status_ruangan" required
@@ -742,7 +759,8 @@
                         class="flex items-start sm:items-center gap-3 px-4 py-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-900">
                         <i class="fa-solid fa-circle-info text-amber-600 text-sm mt-0.5 sm:mt-0 shrink-0"></i>
                         <p class="text-xs leading-relaxed">
-                            Perubahan kapasitas, fasilitas, status ketersediaan, maupun PIC akan langsung diperbarui pada
+                            Perubahan kapasitas, fasilitas, status ketersediaan, maupun PIC akan langsung diperbarui
+                            pada
                             katalog peminjaman mobile dan web.
                         </p>
                     </div>

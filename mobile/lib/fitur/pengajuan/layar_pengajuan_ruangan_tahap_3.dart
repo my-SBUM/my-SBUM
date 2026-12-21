@@ -317,23 +317,15 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
       final roomId = ruangan?.idRuangan;
       final responsibleIdNumber = args['penanggungJawabId'];
       final jenisKegiatan = args['jenisKegiatan'];
-      final attachmentBytes = args['lampiranPdfBytes'];
-      final attachmentName = args['lampiranPdfNama'];
-      final hasAttachment = attachmentBytes != null || attachmentName != null;
-
       if (roomId == null ||
           responsibleIdNumber is! String ||
           jenisKegiatan is! String ||
-          !const {'akademik', 'non-akademik'}.contains(jenisKegiatan) ||
-          hasAttachment &&
-              (attachmentBytes is! List<int> || attachmentName is! String)) {
+          !const {'akademik', 'non-akademik'}.contains(jenisKegiatan)) {
         throw const RoomRequestException(
           'Data pengajuan tidak lengkap. Silakan kembali dan periksa formulir.',
         );
       }
 
-      final attachment = attachmentBytes as List<int>?;
-      final filename = attachmentName as String?;
       await _requestDataSource.submit(
         roomId: roomId,
         responsibleIdNumber: responsibleIdNumber,
@@ -343,8 +335,6 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
         startTime: _bacaString(['jamMulai']),
         endTime: _bacaString(['jamSelesai']),
         notes: _bacaString(['keterangan'], fallback: ''),
-        attachmentBytes: attachment,
-        attachmentName: filename,
       );
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(
@@ -434,7 +424,6 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
     final namaKegiatan = _bacaString(['kegiatan', 'namaKegiatan']);
     final jenisKegiatan = _bacaString(['jenisKegiatan']);
     final namaPj = _bacaString(['penanggungJawab', 'namaPj', 'pj']);
-    final namaLampiran = _bacaString(['lampiranPdfNama'], fallback: '');
     final keterangan = _bacaString(['keterangan'], fallback: '');
     final tanggal = _bacaString(['tanggal', 'tanggalPeminjaman']);
     final jamMulai = _bacaString(['jamMulai']);
@@ -728,14 +717,6 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
                           _RingkasanCard(
                             label: 'Keterangan',
                             value: keterangan,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-
-                        if (namaLampiran.isNotEmpty) ...[
-                          _RingkasanCard(
-                            label: 'Lampiran PDF',
-                            value: namaLampiran,
                           ),
                           const SizedBox(height: 12),
                         ],

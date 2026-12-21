@@ -23,59 +23,7 @@
 <body class="bg-[#F8F9FC] text-[#1E293B] h-screen flex overflow-hidden">
 
     <!-- SIDEBAR FIXED (ROLE KEPALA SBUM) -->
-    <aside class="w-64 bg-white border-r border-gray-100 flex flex-col justify-between hidden md:flex shrink-0 h-full">
-        <div>
-            <!-- Sidebar Header / Logo -->
-            <div class="p-6 flex items-center justify-between border-b border-gray-50">
-                <div class="flex items-center gap-3">
-                    <div class="bg-[#006A4E] text-white p-2 rounded-xl flex items-center justify-center">
-                        <i class="fa-solid fa-door-open text-lg"></i>
-                    </div>
-                    <div>
-                        <h1 class="font-bold text-lg text-[#006A4E] leading-none">mySBUM</h1>
-                        <span class="text-[10px] text-gray-400 font-semibold tracking-wider">POLIBATAM</span>
-                    </div>
-                </div>
-                <button class="text-gray-400 hover:text-gray-600">
-                    <i class="fa-regular fa-square-minus text-lg"></i>
-                </button>
-            </div>
-
-            <!-- Menu Navigation -->
-            <div class="p-4">
-                <p class="text-[10px] font-bold text-gray-400 tracking-wider mb-3 px-3 uppercase">OPERASIONAL UTAMA</p>
-                <nav class="space-y-1">
-                    <a href="{{ route('kepala.dashboard') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-700 font-medium text-sm transition-all">
-                        <i class="fa-solid fa-border-all w-5"></i>
-                        Dashboard
-                    </a>
-
-                    <a href="{{ route('persetujuan.kepala') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-700 font-medium text-sm transition-all">
-                        <i class="fa-regular fa-circle-check w-5"></i>
-                        Persetujuan
-                    </a>
-
-                    <a href="{{ route('kalender.kepala') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-700 font-medium text-sm transition-all">
-                        <i class="fa-regular fa-calendar-days w-5"></i>
-                        Kalender
-                    </a>
-
-                    <a href="{{ route('admin.kepala') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#006A4E] text-white font-medium text-sm transition-all shadow-sm">
-                        <i class="fa-solid fa-users-gear w-5"></i>
-                        Kelola Admin
-                    </a>
-                </nav>
-            </div>
-        </div>
-
-        <div class="p-4 border-t border-gray-50 text-center">
-            <span class="text-[10px] text-gray-400">&copy; 2026 mySBUM Polibatam</span>
-        </div>
-    </aside>
+    @include('layouts.sidebar')
 
     <!-- MAIN WRAPPER AREA -->
     <div class="flex-grow flex flex-col min-w-0 h-full overflow-hidden">
@@ -89,22 +37,7 @@
             </div>
 
             <!-- Profile User -->
-            <div class="relative group cursor-pointer py-2">
-                <div class="flex items-center gap-3">
-                    <div class="text-right hidden sm:block">
-                        <h2 class="text-sm font-bold text-gray-800 leading-tight">
-                            {{ Auth::user()->name ?? 'Dr. Ir. Hendra W.' }}
-                        </h2>
-                        <p class="text-xs text-gray-400 capitalize">
-                            {{ Auth::user()->role ?? 'Koordinator Lab' }}
-                        </p>
-                    </div>
-                    <div
-                        class="w-10 h-10 rounded-full bg-[#006A4E] text-white flex items-center justify-center font-bold text-sm">
-                        <i class="fa-regular fa-user"></i>
-                    </div>
-                </div>
-            </div>
+            @include('components.profile-dropdown')
         </header>
 
         <!-- MAIN CONTENT AREA -->

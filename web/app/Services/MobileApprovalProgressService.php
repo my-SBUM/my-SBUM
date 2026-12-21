@@ -43,6 +43,11 @@ class MobileApprovalProgressService
                     $stage['status'] = 'belum_diketahui';
                 }
                 unset($stage);
+            } elseif (($request->status ?? null) === 'dibatalkan') {
+                foreach ($progress[$requestId]['approval_stages'] as &$stage) {
+                    $stage['status'] = 'belum_diketahui';
+                }
+                unset($stage);
             }
         }
 
@@ -70,6 +75,11 @@ class MobileApprovalProgressService
                 if (preg_match('/alasan:\s*(.*)$/iu', (string) $entry->pesan, $matches)) {
                     $item['reason'] = trim($matches[1]);
                 }
+            } elseif (str_contains($status, 'dibatalkan')) {
+                $item['rejected_by'] = $this->cancellationActor($status);
+                if (preg_match('/alasan:\s*(.*)$/iu', (string) $entry->pesan, $matches)) {
+                    $item['reason'] = trim($matches[1]);
+                }
             } elseif (str_contains($status, 'disetujui final')) {
                 $this->setStageStatuses($item, ['disetujui', 'disetujui', 'disetujui']);
             } elseif (str_contains($status, 'disetujui pic')) {
@@ -82,6 +92,24 @@ class MobileApprovalProgressService
         }
 
         return $progress;
+    }
+
+    private function cancellationActor(string $status): ?string
+    {
+        if (str_contains($status, 'kepala')) {
+            return 'Kepala SBUM';
+        }
+        if (str_contains($status, 'penanggung jawab') || str_contains($status, 'pj')) {
+            return 'Penanggung Jawab';
+        }
+        if (str_contains($status, 'pic')) {
+            return 'PIC';
+        }
+        if (str_contains($status, 'admin')) {
+            return 'Admin SBUM';
+        }
+
+        return null;
     }
 
     private function applyRejection(array &$progress, string $status): void

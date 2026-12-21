@@ -85,10 +85,11 @@ class KalenderController extends Controller
                         : ($item->alat_nama ?? 'Alat #' . $item->id_alat);
 
                     $idPeminjaman = $item->id_peminjaman;
+                    $kodePrefix = $isRuangan ? 'RNG' : 'ALT';
 
                     $groupedEvents[$tanggal][] = [
                         'id' => $idPeminjaman,
-                        'kode' => ($item->jenis_kegiatan ?? 'akademik') . ' #' . str_pad((string) $idPeminjaman, 4, '0', STR_PAD_LEFT),
+                        'kode' => '#' . $kodePrefix . '-' . str_pad((string) $idPeminjaman, 4, '0', STR_PAD_LEFT),
                         'peminjam' => !empty($item->peminjam_nama) ? $item->peminjam_nama : ('Peminjam #' . $item->id_peminjam),
                         'nama_aset' => $namaAset,
                         'jenis_aset' => $isRuangan ? 'Ruangan' : 'Alat',
@@ -102,8 +103,8 @@ class KalenderController extends Controller
 
             // 2. Ambil data tambahan dari tabel mobile_equipment_requests & mobile_room_requests
             $mobileTables = [
-                'mobile_equipment_requests' => ['jenis' => 'Alat', 'prefix' => 'EQP', 'fk' => 'id_alat', 'join' => 'alats', 'pk' => 'id_alat', 'name' => 'name_alat'],
-                'mobile_room_requests' => ['jenis' => 'Ruangan', 'prefix' => 'ROM', 'fk' => 'id_ruangan', 'join' => 'ruangans', 'pk' => 'id_ruangan', 'name' => 'name_ruangan'],
+                'mobile_equipment_requests' => ['jenis' => 'Alat', 'prefix' => 'ALT', 'fk' => 'id_alat', 'join' => 'alats', 'pk' => 'id_alat', 'name' => 'name_alat'],
+                'mobile_room_requests' => ['jenis' => 'Ruangan', 'prefix' => 'RNG', 'fk' => 'id_ruangan', 'join' => 'ruangans', 'pk' => 'id_ruangan', 'name' => 'name_ruangan'],
             ];
 
             foreach ($mobileTables as $tableName => $cfg) {
@@ -137,7 +138,7 @@ class KalenderController extends Controller
 
                     $groupedEvents[$tgl][] = [
                         'id' => "{$cfg['prefix']}-{$rowId}",
-                        'kode' => $row->kode_peminjaman ?? ('#' . $cfg['prefix'] . '-' . str_pad((string) $rowId, 6, '0', STR_PAD_LEFT)),
+                        'kode' => '#' . $cfg['prefix'] . '-' . str_pad((string) $rowId, 4, '0', STR_PAD_LEFT),
                         'peminjam' => !empty($row->peminjam_nama) ? $row->peminjam_nama : ($row->nama_peminjam ?? 'Peminjam Mobile'),
                         'nama_aset' => $row->aset_nama ?? $row->nama_alat ?? $row->nama_ruangan ?? ($cfg['jenis'] . ' #' . $rowId),
                         'jenis_aset' => $cfg['jenis'],

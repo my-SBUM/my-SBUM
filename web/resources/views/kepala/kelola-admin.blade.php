@@ -23,59 +23,7 @@
 <body class="bg-[#F8F9FC] text-[#1E293B] h-screen flex overflow-hidden">
 
     <!-- SIDEBAR FIXED (ROLE KEPALA SBUM) -->
-    <aside class="w-64 bg-white border-r border-gray-100 flex flex-col justify-between hidden md:flex shrink-0 h-full">
-        <div>
-            <!-- Sidebar Header / Logo -->
-            <div class="p-6 flex items-center justify-between border-b border-gray-50">
-                <div class="flex items-center gap-3">
-                    <div class="bg-[#006A4E] text-white p-2 rounded-xl flex items-center justify-center">
-                        <i class="fa-solid fa-door-open text-lg"></i>
-                    </div>
-                    <div>
-                        <h1 class="font-bold text-lg text-[#006A4E] leading-none">mySBUM</h1>
-                        <span class="text-[10px] text-gray-400 font-semibold tracking-wider">POLIBATAM</span>
-                    </div>
-                </div>
-                <button class="text-gray-400 hover:text-gray-600">
-                    <i class="fa-regular fa-square-minus text-lg"></i>
-                </button>
-            </div>
-
-            <!-- Menu Navigation -->
-            <div class="p-4">
-                <p class="text-[10px] font-bold text-gray-400 tracking-wider mb-3 px-3 uppercase">OPERASIONAL UTAMA</p>
-                <nav class="space-y-1">
-                    <a href="{{ route('kepala.dashboard') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-700 font-medium text-sm transition-all">
-                        <i class="fa-solid fa-border-all w-5"></i>
-                        Dashboard
-                    </a>
-
-                    <a href="{{ route('persetujuan.kepala') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-700 font-medium text-sm transition-all">
-                        <i class="fa-regular fa-circle-check w-5"></i>
-                        Persetujuan
-                    </a>
-
-                    <a href="{{ route('kalender.kepala') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-700 font-medium text-sm transition-all">
-                        <i class="fa-regular fa-calendar-days w-5"></i>
-                        Kalender
-                    </a>
-
-                    <a href="{{ route('admin.kepala') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#006A4E] text-white font-medium text-sm transition-all shadow-sm">
-                        <i class="fa-solid fa-users-gear w-5"></i>
-                        Kelola Admin
-                    </a>
-                </nav>
-            </div>
-        </div>
-
-        <div class="p-4 border-t border-gray-50 text-center">
-            <span class="text-[10px] text-gray-400">&copy; 2026 mySBUM Polibatam</span>
-        </div>
-    </aside>
+    @include('layouts.sidebar')
 
     <!-- MAIN WRAPPER AREA -->
     <div class="flex-grow flex flex-col min-w-0 h-full overflow-hidden">
@@ -89,22 +37,7 @@
             </div>
 
             <!-- Profile User -->
-            <div class="relative group cursor-pointer py-2">
-                <div class="flex items-center gap-3">
-                    <div class="text-right hidden sm:block">
-                        <h2 class="text-sm font-bold text-gray-800 leading-tight">
-                            {{ Auth::user()->name ?? 'Dr. Ir. Hendra W.' }}
-                        </h2>
-                        <p class="text-xs text-gray-400 capitalize">
-                            {{ Auth::user()->role ?? 'Koordinator Lab' }}
-                        </p>
-                    </div>
-                    <div
-                        class="w-10 h-10 rounded-full bg-[#006A4E] text-white flex items-center justify-center font-bold text-sm">
-                        <i class="fa-regular fa-user"></i>
-                    </div>
-                </div>
-            </div>
+            @include('components.profile-dropdown')
         </header>
 
         <!-- MAIN CONTENT AREA -->
@@ -120,7 +53,7 @@
                     </nav>
                     <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Kelola Admin</h1>
                     <p class="text-xs text-gray-500 mt-1">
-                        Kelola hak akses, tambah admin baru, dan hapus
+                        Kelola hak akses, tambah admin baru, perbarui status, dan hapus akun
                     </p>
                 </div>
 
@@ -131,13 +64,31 @@
                 </a>
             </div>
 
-            <!-- Alert Success Message -->
+            <!-- Alert Success / Error Message -->
             @if(session('success'))
                 <div
                     class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-4 rounded-xl flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <i class="fa-solid fa-circle-check text-emerald-600"></i>
                         <span>{{ session('success') }}</span>
+                    </div>
+                </div>
+            @endif
+            @if(session('error'))
+                <div
+                    class="bg-red-50 border border-red-200 text-red-800 text-xs p-4 rounded-xl flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+                        <span>{{ session('error') }}</span>
+                    </div>
+                </div>
+            @endif
+            @if($errors->any())
+                <div
+                    class="bg-red-50 border border-red-200 text-red-800 text-xs p-4 rounded-xl flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+                        <span>{{ $errors->first() }}</span>
                     </div>
                 </div>
             @endif
@@ -221,7 +172,7 @@
                             <tr
                                 class="text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100 pb-3">
                                 <th class="pb-3 font-semibold">PENGGUNA &amp; NIP</th>
-                                <th class="pb-3 font-semibold">DEPARTEMEN / UNIT KERJA</th>
+                                <th class="pb-3 font-semibold">ROLE / PERAN</th>
                                 <th class="pb-3 font-semibold">STATUS</th>
                                 <th class="pb-3 font-semibold text-right pr-4">AKSI</th>
                             </tr>
@@ -229,6 +180,18 @@
                         <tbody class="divide-y divide-gray-50 text-xs">
 
                             @forelse($admins as $admin)
+                                @php
+                                    $adminPk = $admin->id_number ?? $admin->id;
+                                    $isActiveVal = isset($admin->is_active) ? (int) $admin->is_active : 1;
+                                    $roleRaw = strtolower($admin->role ?? '');
+                                    [$roleLabel, $roleBadgeClass] = match ($roleRaw) {
+                                        'kepala' => ['Kepala SBUM', 'bg-purple-50 text-purple-700 border border-purple-100'],
+                                        'admin' => ['Admin SBUM', 'bg-blue-50 text-blue-700 border border-blue-100'],
+                                        'pic' => ['PIC Lab', 'bg-amber-50 text-amber-700 border border-amber-100'],
+                                        'lecturer' => ['PJ / Dosen Pembina', 'bg-teal-50 text-teal-700 border border-teal-100'],
+                                        default => [ucfirst($admin->role ?? '-'), 'bg-gray-100 text-gray-600'],
+                                    };
+                                @endphp
                                 <tr class="hover:bg-gray-50/50 transition-colors">
                                     <td class="py-4">
                                         <div class="flex items-center gap-3">
@@ -238,15 +201,19 @@
                                             <div>
                                                 <h3 class="font-bold text-gray-800 text-xs">{{ $admin->name }}</h3>
                                                 <p class="text-[11px] text-gray-400 font-medium">NIP:
-                                                    {{ $admin->id_number }}</p>
+                                                    {{ $admin->id_number }}
+                                                </p>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="py-4 text-gray-600 font-medium text-xs">
-                                        {{ $admin->department ?? 'Pusat Operasional Sarana' }}
+                                    <td class="py-4">
+                                        <span
+                                            class="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold {{ $roleBadgeClass }}">
+                                            {{ $roleLabel }}
+                                        </span>
                                     </td>
                                     <td class="py-4">
-                                        @if(isset($admin->is_active) && $admin->is_active == 0)
+                                        @if($isActiveVal === 0)
                                             <span
                                                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Nonaktif
@@ -260,11 +227,13 @@
                                     </td>
                                     <td class="py-4 text-right pr-2">
                                         <div class="flex items-center justify-end gap-2">
-                                            <button
+                                            <button type="button"
+                                                onclick="openEditModal('{{ $adminPk }}', '{{ addslashes($admin->name) }}', '{{ addslashes($admin->id_number) }}', '{{ $isActiveVal }}')"
                                                 class="bg-[#FF6B35] hover:bg-[#e05825] text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
                                                 <i class="fa-solid fa-pen text-[10px]"></i> Edit
                                             </button>
-                                            <button
+                                            <button type="button"
+                                                onclick="openDeleteModal('{{ $adminPk }}', '{{ addslashes($admin->name) }}', '{{ addslashes($admin->id_number) }}')"
                                                 class="bg-[#F04438] hover:bg-[#d93226] text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
                                                 <i class="fa-regular fa-trash-can text-[10px]"></i> Hapus
                                             </button>
@@ -299,6 +268,176 @@
 
         </main>
     </div>
+
+    <!-- MODAL EDIT STATUS ADMIN -->
+    <div id="editModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-4 bg-orange-50/70 border-b border-orange-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#FF6B35] text-white flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-pen text-xs"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-sm">Edit Status Admin</h3>
+                        <p id="editModalSubtitle" class="text-[11px] font-medium text-[#FF6B35]"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeEditModal()"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-white/80 transition">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Form Body -->
+            <form id="editAdminForm" method="POST" action="" class="p-6 space-y-4 text-xs">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="editName" class="flex items-center justify-between font-semibold text-gray-700 mb-1.5">
+                        <span>Nama Lengkap</span>
+                        <span class="text-[10px] font-medium text-gray-400 flex items-center gap-1">
+                        </span>
+                    </label>
+                    <input type="text" id="editName" readonly disabled
+                        class="w-full rounded-xl bg-gray-100 border border-gray-200 px-3.5 py-2.5 text-gray-500 cursor-not-allowed">
+                </div>
+
+                <div>
+                    <label for="editIdNumber"
+                        class="flex items-center justify-between font-semibold text-gray-700 mb-1.5">
+                        <span>NIP / NIM</span>
+                        <span class="text-[10px] font-medium text-gray-400 flex items-center gap-1">
+                        </span>
+                    </label>
+                    <input type="text" id="editIdNumber" readonly disabled
+                        class="w-full rounded-xl bg-gray-100 border border-gray-200 px-3.5 py-2.5 text-gray-500 cursor-not-allowed">
+                    <p class="text-[10px] text-gray-400 mt-1">
+                        Nama dan NIP/NIM hanya dapat diubah oleh pemilik akun melalui menu Profil.
+                    </p>
+                </div>
+
+                <div>
+                    <label for="editStatus" class="block font-semibold text-gray-700 mb-1.5">
+                        Status Akun <span class="text-red-500">*</span>
+                    </label>
+                    <select id="editStatus" name="is_active"
+                        class="w-full rounded-xl bg-gray-50 border border-gray-200 px-3.5 py-2.5 text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006A4E]/30 focus:border-[#006A4E] transition cursor-pointer">
+                        <option value="1">Aktif</option>
+                        <option value="0">Nonaktif / Suspend</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-100">
+                    <button type="button" onclick="closeEditModal()"
+                        class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition">
+                        Batal
+                    </button>
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-[#006A4E] hover:bg-[#004D39] text-white font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-floppy-disk text-[11px]"></i>
+                        <span>Simpan Perubahan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL KONFIRMASI HAPUS ADMIN -->
+    <div id="deleteModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-4 bg-red-50/70 border-b border-red-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#F04438] text-white flex items-center justify-center shrink-0">
+                        <i class="fa-regular fa-trash-can text-xs"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-sm">Konfirmasi Hapus</h3>
+                        <p class="text-[11px] font-medium text-red-600">Tindakan tidak dapat dibatalkan</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeDeleteModal()"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-white/80 transition">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Form Body -->
+            <form id="deleteAdminForm" method="POST" action="" class="p-6 space-y-4 text-xs">
+                @csrf
+                @method('DELETE')
+
+                <p class="text-gray-600 leading-relaxed">
+                    Apakah Anda yakin ingin menghapus akun admin
+                    <strong id="deleteAdminName" class="text-gray-900"></strong>
+                    (NIP: <strong id="deleteAdminNip" class="text-gray-900"></strong>)?
+                </p>
+
+                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-100">
+                    <button type="button" onclick="closeDeleteModal()"
+                        class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition">
+                        Batal
+                    </button>
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-[#F04438] hover:bg-[#d93226] text-white font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-trash-can text-[11px]"></i>
+                        <span>Ya, Hapus</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const adminBaseUrl = "{{ url('/kepala/kelola-admin') }}";
+
+        function openEditModal(id, name, idNumber, isActive) {
+            document.getElementById('editAdminForm').action = `${adminBaseUrl}/${encodeURIComponent(id)}`;
+            document.getElementById('editModalSubtitle').textContent = `${name} (${idNumber})`;
+            document.getElementById('editName').value = name;
+            document.getElementById('editIdNumber').value = idNumber;
+            document.getElementById('editStatus').value = isActive;
+
+            const modal = document.getElementById('editModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('editModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openDeleteModal(id, name, idNumber) {
+            document.getElementById('deleteAdminForm').action = `${adminBaseUrl}/${encodeURIComponent(id)}`;
+            document.getElementById('deleteAdminName').textContent = name;
+            document.getElementById('deleteAdminNip').textContent = idNumber;
+
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('editModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'editModal') closeEditModal();
+            });
+            document.getElementById('deleteModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'deleteModal') closeDeleteModal();
+            });
+        });
+    </script>
 
 </body>
 

@@ -199,16 +199,7 @@ class ApiRoomRequestDataSource {
     required String startTime,
     required String endTime,
     required String notes,
-    List<int>? attachmentBytes,
-    String? attachmentName,
   }) async {
-    if ((attachmentBytes == null) != (attachmentName == null) ||
-        (attachmentName != null && attachmentName.trim().isEmpty) ||
-        (attachmentBytes != null &&
-            attachmentBytes.length > 10 * 1024 * 1024)) {
-      throw const RoomRequestException('Lampiran PDF tidak valid.');
-    }
-
     final token = await _sessionToken();
     late final Uri uri;
     try {
@@ -217,38 +208,27 @@ class ApiRoomRequestDataSource {
       throw RoomRequestException(error.toString());
     }
 
-    final request = http.MultipartRequest('POST', uri)
-      ..headers.addAll({
-        'Accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      })
-      ..fields.addAll({
-        'room_id': roomId.toString(),
-        'responsible_id_number': responsibleIdNumber,
-        'activity': activity,
-        'jenis_kegiatan': jenisKegiatan,
-        'date': date,
-        'start_time': startTime,
-        'end_time': endTime,
-        'notes': notes,
-      });
-
-    if (attachmentBytes != null && attachmentName != null) {
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'attachment',
-          attachmentBytes,
-          filename: attachmentName,
-        ),
-      );
-    }
-
     late final http.Response response;
     try {
-      final streamed = await request.send().timeout(
-        const Duration(seconds: 20),
-      );
-      response = await http.Response.fromStream(streamed)
+      response = await http
+          .post(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'room_id': roomId,
+              'responsible_id_number': responsibleIdNumber,
+              'activity': activity,
+              'jenis_kegiatan': jenisKegiatan,
+              'date': date,
+              'start_time': startTime,
+              'end_time': endTime,
+              'notes': notes,
+            }),
+          )
           .timeout(const Duration(seconds: 20));
     } on TimeoutException {
       throw const RoomRequestException(

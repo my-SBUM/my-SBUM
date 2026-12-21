@@ -194,7 +194,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
     if (kegiatan.isEmpty || selectedResponsible == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Jenis kegiatan dan penanggung jawab harus diisi.'),
+          content: Text('kegiatan dan penanggung jawab harus diisi.'),
         ),
       );
       return;
@@ -329,7 +329,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 18),
 
-                        _label('Jenis Kegiatan:'),
+                        _label('Kegiatan:'),
                         const SizedBox(height: 8),
                         Container(
                           width: double.infinity,

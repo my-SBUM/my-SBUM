@@ -5,8 +5,14 @@
             <h2 class="text-sm font-bold text-gray-800 leading-tight">
                 {{ Auth::user()->name ?? 'Dr. Ir. Hendra W.' }}
             </h2>
-            <p class="text-xs text-gray-400 capitalize">
-                {{ Auth::user()->role == 'Penanggung Jawab' ? 'Penanggung Jawab' : (Auth::user()->role ?? 'Koordinator Lab') }}
+            <p class="text-xs text-gray-400">
+                {{ match (strtolower(Auth::user()->role ?? '')) {
+    'kepala' => 'Kepala SBUM',
+    'admin' => 'Admin SBUM',
+    'pic' => 'PIC Lab',
+    'lecturer' => 'PJ / Dosen Pembina',
+    default => Auth::user()->role ?? 'Koordinator Lab',
+} }}
             </p>
         </div>
 

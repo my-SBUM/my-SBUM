@@ -187,6 +187,38 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 @forelse ($peralatans as $alat)
                     @php
+                        // Ubah isi kolom path_foto (BLOB / Base64 / URL / path lama) menjadi Data URI agar langsung tampil
+                        $fotoDataUri = '';
+                        if (!empty($alat->path_foto)) {
+                            $rawFoto = $alat->path_foto;
+
+                            if (is_string($rawFoto) && str_starts_with($rawFoto, 'data:image')) {
+                                $fotoDataUri = $rawFoto;
+                            } elseif (is_string($rawFoto) && (str_starts_with($rawFoto, 'http://') || str_starts_with($rawFoto, 'https://'))) {
+                                $fotoDataUri = $rawFoto;
+                            } elseif (is_string($rawFoto) && strlen($rawFoto) < 500 && preg_match('/\.(jpg|jpeg|png|gif|webp)$/i', trim($rawFoto))) {
+                                $cleanPath = ltrim(trim($rawFoto), '/');
+                                $fotoDataUri = (str_starts_with($cleanPath, 'storage/') || str_starts_with($cleanPath, 'uploads/') || str_starts_with($cleanPath, 'images/'))
+                                    ? asset($cleanPath)
+                                    : asset('storage/' . $cleanPath);
+                            } elseif (is_string($rawFoto) && base64_decode($rawFoto, true) !== false && preg_match('/^[A-Za-z0-9+\/=\r\n]+$/', $rawFoto)) {
+                                $decoded = base64_decode($rawFoto, true);
+                                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                                $detectedMime = $finfo->buffer($decoded);
+                                $mime = (is_string($detectedMime) && str_starts_with($detectedMime, 'image/'))
+                                    ? $detectedMime
+                                    : 'image/jpeg';
+                                $fotoDataUri = 'data:' . $mime . ';base64,' . preg_replace('/\s+/', '', $rawFoto);
+                            } else {
+                                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                                $detectedMime = $finfo->buffer($rawFoto);
+                                $mime = (is_string($detectedMime) && str_starts_with($detectedMime, 'image/'))
+                                    ? $detectedMime
+                                    : 'image/jpeg';
+                                $fotoDataUri = 'data:' . $mime . ';base64,' . base64_encode($rawFoto);
+                            }
+                        }
+
                         $editPayload = [
                             'action' => route('kelola.peralatan.update', $alat->id_alat),
                             'name_alat' => $alat->name_alat,
@@ -197,91 +229,91 @@
                             'status_alat' => $alat->status_alat,
                             'lokasi_penyimpanan' => $alat->lokasi_penyimpanan ?? '',
                             'id_number_pic' => (string) ($alat->id_number_pic ?? ''),
-                            'foto_url' => !empty($alat->path_foto) ? asset('storage/' . $alat->path_foto) : '',
+                            'foto_url' => $fotoDataUri,
                         ];
                     @endphp
 
-                        <div onclick="openEditModal(@js($editPayload))"
-                            class="bg-white rounded-2xl border border-gray-100 hover:border-[#006A4E]/40 overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.02)] hover:shadow-md transition-all flex flex-col justify-between cursor-pointer group">
-                            <div>
-                                <!-- Image Container -->
-                                <div class="relative h-44 w-full bg-gray-100">
-                                    @if (!empty($alat->path_foto))
-                                        <img src="{{ asset('storage/' . $alat->path_foto) }}" alt="{{ $alat->name_alat }}"
-                                            class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300">
-                                    @else
-                                        <div class="w-full h-full flex flex-col items-center justify-center text-gray-400">
-                                            <i class="fa-solid fa-toolbox text-3xl mb-1"></i>
-                                            <span class="text-[10px]">Tidak ada foto</span>
-                                        </div>
-                                    @endif
-
-                                    <!-- Badge Status -->
-                                    @if ($alat->status_alat === 'tersedia')
-                                        <span
-                                            class="absolute top-3 right-3 px-2.5 py-1 bg-emerald-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tersedia
-                                        </span>
-                                    @else
-                                        <span
-                                            class="absolute top-3 right-3 px-2.5 py-1 bg-rose-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tidak Tersedia
-                                        </span>
-                                    @endif
-
-                                    <!-- Lokasi Overlay -->
-                                    <span
-                                        class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
-                                        <i class="fa-solid fa-location-dot text-[9px]"></i>
-                                        {{ $alat->lokasi_penyimpanan ?? 'Belum ditentukan' }}
-                                    </span>
-
-                                    <!-- Kode Alat -->
-                                    <span
-                                        class="absolute bottom-3 right-3 bg-white/90 text-gray-800 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">
-                                        {{ $alat->kode_alat }}
-                                    </span>
-                                </div>
-
-                                <!-- Card Content -->
-                                <div class="p-5 space-y-2.5">
-                                    <h3 class="font-bold text-gray-800 text-sm group-hover:text-[#006A4E] transition-colors">
-                                        {{ $alat->name_alat }}
-                                    </h3>
-                                    <p class="text-[11px] text-gray-400 leading-relaxed line-clamp-2">
-                                        {{ $alat->deskripsi_alat ?: 'Tidak ada deskripsi peralatan.' }}
-                                    </p>
-
-                                    <div
-                                        class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 border-t border-gray-50">
-                                        <span>
-                                            <i class="fa-solid fa-boxes-stacked text-gray-400 mr-1"></i>
-                                            Stok: <strong class="text-gray-700">{{ $alat->stok }}</strong> /
-                                            {{ $alat->jumlah_unit }} Unit
-                                        </span>
-                                        <span>
-                                            <i class="fa-solid fa-user-shield text-gray-400 mr-1"></i>
-                                            {{ $alat->pic->name ?? $alat->pic->nama_pic ?? 'Tanpa PIC' }}
-                                        </span>
+                    <div onclick="openEditModal(@js($editPayload))"
+                        class="bg-white rounded-2xl border border-gray-100 hover:border-[#006A4E]/40 overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.02)] hover:shadow-md transition-all flex flex-col justify-between cursor-pointer group">
+                        <div>
+                            <!-- Image Container -->
+                            <div class="relative h-44 w-full bg-gray-100">
+                                @if (!empty($fotoDataUri))
+                                    <img src="{{ $fotoDataUri }}" alt="{{ $alat->name_alat }}"
+                                        class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300">
+                                @else
+                                    <div class="w-full h-full flex flex-col items-center justify-center text-gray-400">
+                                        <i class="fa-solid fa-toolbox text-3xl mb-1"></i>
+                                        <span class="text-[10px]">Tidak ada foto</span>
                                     </div>
-                                </div>
+                                @endif
+
+                                <!-- Badge Status -->
+                                @if ($alat->status_alat === 'tersedia')
+                                    <span
+                                        class="absolute top-3 right-3 px-2.5 py-1 bg-emerald-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tersedia
+                                    </span>
+                                @else
+                                    <span
+                                        class="absolute top-3 right-3 px-2.5 py-1 bg-rose-500 text-white text-[10px] font-bold rounded-full shadow-sm flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span> Tidak Tersedia
+                                    </span>
+                                @endif
+
+                                <!-- Lokasi Overlay -->
+                                <span
+                                    class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+                                    <i class="fa-solid fa-location-dot text-[9px]"></i>
+                                    {{ $alat->lokasi_penyimpanan ?? 'Belum ditentukan' }}
+                                </span>
+
+                                <!-- Kode Alat -->
+                                <span
+                                    class="absolute bottom-3 right-3 bg-white/90 text-gray-800 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm">
+                                    {{ $alat->kode_alat }}
+                                </span>
                             </div>
 
-                            <div class="p-5 pt-0 flex items-center gap-2">
-                                <button type="button" onclick="event.stopPropagation(); openEditModal(@js($editPayload))"
-                                    class="flex-grow bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold py-2.5 rounded-xl transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5">
-                                    <i class="fa-regular fa-pen-to-square"></i>
-                                    <span>Edit Peralatan</span>
-                                </button>
+                            <!-- Card Content -->
+                            <div class="p-5 space-y-2.5">
+                                <h3 class="font-bold text-gray-800 text-sm group-hover:text-[#006A4E] transition-colors">
+                                    {{ $alat->name_alat }}
+                                </h3>
+                                <p class="text-[11px] text-gray-400 leading-relaxed line-clamp-2">
+                                    {{ $alat->deskripsi_alat ?: 'Tidak ada deskripsi peralatan.' }}
+                                </p>
 
-                                <button type="button" title="Hapus Peralatan"
-                                    onclick="event.stopPropagation(); openHapusModal(@js(route('kelola.peralatan.destroy', $alat->id_alat)), @js($alat->name_alat), @js($alat->kode_alat))"
-                                    class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
-                                    <i class="fa-regular fa-trash-can"></i>
-                                    <span>Hapus</span>
-                                </button>
+                                <div
+                                    class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 border-t border-gray-50">
+                                    <span>
+                                        <i class="fa-solid fa-boxes-stacked text-gray-400 mr-1"></i>
+                                        Stok: <strong class="text-gray-700">{{ $alat->stok }}</strong> /
+                                        {{ $alat->jumlah_unit }} Unit
+                                    </span>
+                                    <span>
+                                        <i class="fa-solid fa-user-shield text-gray-400 mr-1"></i>
+                                        {{ $alat->pic->name ?? $alat->pic->nama_pic ?? 'Tanpa PIC' }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
+
+                        <div class="p-5 pt-0 flex items-center gap-2">
+                            <button type="button" onclick="event.stopPropagation(); openEditModal(@js($editPayload))"
+                                class="flex-grow bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold py-2.5 rounded-xl transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                                <span>Edit Peralatan</span>
+                            </button>
+
+                            <button type="button" title="Hapus Peralatan"
+                                onclick="event.stopPropagation(); openHapusModal(@js(route('kelola.peralatan.destroy', $alat->id_alat)), @js($alat->name_alat), @js($alat->kode_alat))"
+                                class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
+                                <i class="fa-regular fa-trash-can"></i>
+                                <span>Hapus</span>
+                            </button>
+                        </div>
+                    </div>
                 @empty
                     <div class="col-span-full bg-white rounded-2xl border border-gray-100 p-10 text-center">
                         <div
@@ -360,7 +392,8 @@
                                 </label>
                                 <input id="inputFotoAlat" type="file" name="foto"
                                     accept="image/png,image/jpeg,image/jpg,image/webp"
-                                    onchange="previewFotoPeralatan(event, 'previewImage', 'previewPlaceholder')" class="hidden">
+                                    onchange="previewFotoPeralatan(event, 'previewImage', 'previewPlaceholder')"
+                                    class="hidden">
                             </div>
 
                             <div class="flex-grow flex flex-col">
@@ -388,13 +421,15 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                        Kode Alat / Aset <span class="text-rose-500">*</span>
+                                    <label for="tambahKodeAlat"
+                                        class="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
+                                        <span>Kode Alat / Aset</span>
+                                        <span class="text-[10px] font-medium text-gray-400 flex items-center gap-1">
+                                        </span>
                                     </label>
-                                    <input type="text" name="kode_alat"
-                                        value="{{ old('form_mode') === 'create' ? old('kode_alat') : '' }}" required
-                                        placeholder="ALT-105"
-                                        class="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl focus:outline-none focus:border-[#006A4E] focus:bg-white transition uppercase">
+                                    <input id="tambahKodeAlat" type="text" name="kode_alat"
+                                        value="{{ $autoKodeAlat ?? 'ALT-001' }}" readonly
+                                        class="w-full px-3.5 py-2 text-xs font-semibold bg-gray-100 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed focus:outline-none uppercase">
                                 </div>
                             </div>
 
@@ -404,8 +439,8 @@
                                         Stok Tersedia <span class="text-rose-500">*</span>
                                     </label>
                                     <input type="number" name="stok"
-                                        value="{{ old('form_mode') === 'create' ? old('stok', 1) : 1 }}" min="0" required
-                                        placeholder="Contoh: 2"
+                                        value="{{ old('form_mode') === 'create' ? old('stok', 1) : 1 }}" min="0"
+                                        required placeholder="Contoh: 2"
                                         class="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl focus:outline-none focus:border-[#006A4E] focus:bg-white transition">
                                 </div>
 
@@ -466,8 +501,8 @@
                                 class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 flex items-start gap-2.5 mt-auto">
                                 <i class="fa-solid fa-circle-info text-[#006A4E] text-xs mt-0.5"></i>
                                 <p class="text-[11px] text-emerald-900 leading-relaxed">
-                                    Pastikan <strong>Kode Alat</strong> unik dan belum terdaftar sebelumnya agar mudah
-                                    dilacak saat peminjaman.
+                                    <strong>Kode Alat</strong> dibuat secara otomatis oleh sistem agar selalu unik dan
+                                    mudah dilacak saat peminjaman.
                                 </p>
                             </div>
                         </div>
@@ -510,7 +545,8 @@
                     <div>
                         <h2 class="text-sm font-bold text-gray-800">Edit Data Peralatan</h2>
                         <p class="text-[11px] text-gray-400">
-                            Perbarui informasi peralatan: <span id="editSubtitleKode" class="font-semibold text-[#006A4E]">-</span>
+                            Perbarui informasi peralatan: <span id="editSubtitleKode"
+                                class="font-semibold text-[#006A4E]">-</span>
                         </p>
                     </div>
                 </div>
@@ -538,7 +574,8 @@
                                 <label class="block text-xs font-semibold text-gray-700 mb-1.5">Foto Peralatan</label>
                                 <label for="editInputFotoAlat"
                                     class="group relative flex flex-col items-center justify-center h-40 border-2 border-dashed border-gray-200 hover:border-[#006A4E] rounded-xl bg-[#F8FAFC] hover:bg-emerald-50/30 cursor-pointer transition overflow-hidden">
-                                    <div id="editPreviewPlaceholder" class="flex flex-col items-center text-center px-3">
+                                    <div id="editPreviewPlaceholder"
+                                        class="flex flex-col items-center text-center px-3">
                                         <div
                                             class="w-9 h-9 rounded-lg bg-white border border-gray-200 text-gray-400 group-hover:text-[#006A4E] flex items-center justify-center mb-1.5 shadow-2xs transition">
                                             <i class="fa-regular fa-image text-base"></i>
@@ -547,7 +584,8 @@
                                             class="text-[11px] font-semibold text-gray-600 group-hover:text-[#006A4E]">
                                             Klik untuk ganti foto
                                         </span>
-                                        <span class="text-[10px] text-gray-400 mt-0.5">Kosongkan jika tetap pakai foto lama</span>
+                                        <span class="text-[10px] text-gray-400 mt-0.5">Kosongkan jika tetap pakai foto
+                                            lama</span>
                                     </div>
                                     <img id="editPreviewImage" src="" alt="Preview Foto Peralatan"
                                         class="w-full h-full object-cover hidden">
@@ -582,12 +620,15 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                        Kode Alat / Aset <span class="text-rose-500">*</span>
+                                    <label for="editKodeAlat"
+                                        class="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
+                                        <span>Kode Alat / Aset</span>
+                                        <span class="text-[10px] font-medium text-gray-400 flex items-center gap-1">
+                                        </span>
                                     </label>
                                     <input id="editKodeAlat" type="text" name="kode_alat"
-                                        value="{{ old('form_mode') === 'edit' ? old('kode_alat') : '' }}" required
-                                        class="w-full px-3.5 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl focus:outline-none focus:border-[#006A4E] focus:bg-white transition uppercase">
+                                        value="{{ old('form_mode') === 'edit' ? old('kode_alat') : '' }}" readonly
+                                        class="w-full px-3.5 py-2 text-xs font-semibold bg-gray-100 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed focus:outline-none uppercase">
                                 </div>
                             </div>
 

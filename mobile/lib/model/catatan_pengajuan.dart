@@ -56,6 +56,13 @@ class RequestRecord {
     this.reason,
     this.quantity,
     this.roomImageUrl,
+    this.equipmentImageUrl,
+    this.equipmentCode,
+    this.equipmentLocation,
+    this.equipmentStock,
+    this.equipmentDescription,
+    this.equipmentPicName,
+    this.equipmentPicPhone,
     this.capacity,
     this.location,
     this.facilities,
@@ -74,6 +81,13 @@ class RequestRecord {
   final String? reason;
   final int? quantity;
   final String? roomImageUrl;
+  final String? equipmentImageUrl;
+  final String? equipmentCode;
+  final String? equipmentLocation;
+  final int? equipmentStock;
+  final String? equipmentDescription;
+  final String? equipmentPicName;
+  final String? equipmentPicPhone;
   final int? capacity;
   final String? location;
   final List<String>? facilities;
@@ -92,6 +106,13 @@ class RequestRecord {
     String? reason,
     int? quantity,
     String? roomImageUrl,
+    String? equipmentImageUrl,
+    String? equipmentCode,
+    String? equipmentLocation,
+    int? equipmentStock,
+    String? equipmentDescription,
+    String? equipmentPicName,
+    String? equipmentPicPhone,
     int? capacity,
     String? location,
     List<String>? facilities,
@@ -110,6 +131,13 @@ class RequestRecord {
       reason: reason ?? this.reason,
       quantity: quantity ?? this.quantity,
       roomImageUrl: roomImageUrl ?? this.roomImageUrl,
+      equipmentImageUrl: equipmentImageUrl ?? this.equipmentImageUrl,
+      equipmentCode: equipmentCode ?? this.equipmentCode,
+      equipmentLocation: equipmentLocation ?? this.equipmentLocation,
+      equipmentStock: equipmentStock ?? this.equipmentStock,
+      equipmentDescription: equipmentDescription ?? this.equipmentDescription,
+      equipmentPicName: equipmentPicName ?? this.equipmentPicName,
+      equipmentPicPhone: equipmentPicPhone ?? this.equipmentPicPhone,
       capacity: capacity ?? this.capacity,
       location: location ?? this.location,
       facilities: facilities ?? this.facilities,

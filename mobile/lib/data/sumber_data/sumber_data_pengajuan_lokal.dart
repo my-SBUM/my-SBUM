@@ -50,6 +50,7 @@ class LocalRequestDataSource {
     'Menunggu',
     'Diterima',
     'Ditolak',
+    'Dibatalkan',
   ];
 
   List<String> getRoomActivities() => const [

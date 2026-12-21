@@ -111,7 +111,7 @@
         class="hidden lg:flex lg:w-1/2 bg-[#064e35] bg-grid-pattern relative items-center justify-center p-12 overflow-hidden">
 
         <!-- Gambar Background (Bisa Anda ganti dengan foto gedung kampus Polibatam di public/images/...) -->
-        <img src="{{ asset('storage/images/kampus.png') }}" alt="Fasilitas Kampus"
+        <img src="{{ asset('images/kampus.png') }}" alt="Fasilitas Kampus"
             class="absolute inset-0 w-full h-full object-cover opacity-35">
 
         <!-- Overlay Gradasi Hijau Tua -->

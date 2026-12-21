@@ -2,8 +2,6 @@
 // Pemula dapat mengikuti alur dari build() ke callback interaksi, lalu melihat perubahan state atau perpindahan rute.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
@@ -33,8 +31,6 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
   List<PenanggungJawab> _responsiblePeople = const [];
   final _kegiatanController = TextEditingController();
   final _notesController = TextEditingController();
-  PlatformFile? _lampiranPdf;
-  List<int>? _lampiranPdfBytes;
   bool _isLoadingResponsiblePeople = true;
   String? _responsiblePeopleError;
   String? _pilihanPenanggungJawabId;
@@ -96,43 +92,6 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
       setState(() => _responsiblePeopleError = error.message);
     } finally {
       if (mounted) setState(() => _isLoadingResponsiblePeople = false);
-    }
-  }
-
-  Future<void> _pilihLampiranPdf() async {
-    try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['pdf'],
-      );
-      if (result.isEmpty || !mounted) return;
-
-      final file = result.single;
-      if (!file.name.toLowerCase().endsWith('.pdf')) {
-        _tampilkanPesan('Pilih file dengan format PDF.');
-        return;
-      }
-      final fileSize = await file.length();
-      if (fileSize == null) {
-        _tampilkanPesan('Ukuran file PDF tidak dapat dibaca.');
-        return;
-      }
-      if (fileSize > 10 * 1024 * 1024) {
-        _tampilkanPesan('Ukuran file PDF maksimal 10 MB.');
-        return;
-      }
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-      setState(() {
-        _lampiranPdf = file;
-        _lampiranPdfBytes = bytes;
-      });
-    } on PlatformException catch (error) {
-      if (mounted) {
-        _tampilkanPesan(
-          error.message ?? 'Tidak dapat membuka pemilih file PDF.',
-        );
-      }
     }
   }
 
@@ -301,9 +260,9 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
 
                         const SizedBox(height: 18),
 
-                        // Pilih Kegiatan
+                        // Kegiatan
                         const Text(
-                          'Pilih Kegiatan:',
+                          'Kegiatan:',
                           style: TextStyle(
                             fontSize: 16,
                             color: Color(0xFF1E293B),
@@ -665,74 +624,6 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Lampiran PDF (opsional)',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Color(0xFF1E293B),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.picture_as_pdf_outlined,
-                                color: Color(0xFFB91C1C),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _lampiranPdf?.name ??
-                                      'Belum ada file yang dipilih',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: _pilihLampiranPdf,
-                                child: Text(
-                                  _lampiranPdf == null ? 'Pilih' : 'Ganti',
-                                ),
-                              ),
-                              if (_lampiranPdf != null)
-                                IconButton(
-                                  tooltip: 'Hapus lampiran',
-                                  onPressed: () {
-                                    setState(() {
-                                      _lampiranPdf = null;
-                                      _lampiranPdfBytes = null;
-                                    });
-                                  },
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Format PDF, ukuran maksimal 10 MB.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
 
                         const SizedBox(height: 24),
 
@@ -794,7 +685,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                           .showSnackBar(
                                             const SnackBar(
                                               content: Text(
-                                                'Pilih kegiatan dan penanggung jawab.',
+                                                'Kegiatan dan penanggung jawab wajib diisi.',
                                               ),
                                             ),
                                           );
@@ -824,8 +715,6 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                       'durasiJam': _durasiJam,
                                       'keterangan': _notesController.text
                                           .trim(),
-                                      'lampiranPdfBytes': _lampiranPdfBytes,
-                                      'lampiranPdfNama': _lampiranPdf?.name,
                                     });
                                     Navigator.pushNamed(
                                       context,

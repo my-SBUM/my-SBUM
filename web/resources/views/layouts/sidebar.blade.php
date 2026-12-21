@@ -3,7 +3,7 @@
         <!-- Sidebar Header / Logo -->
         <div class="p-6 flex items-center justify-between border-b border-gray-50">
             <div class="flex items-center gap-3">
-                <img src="{{ asset('storage/images/logo.png') }}" alt="Logo mySBUM" class="w-10 h-10 object-contain">
+                <img src="{{ asset('images/logo.png') }}" alt="Logo mySBUM" class="w-10 h-10 object-contain">
                 <div>
                     <h1 class="font-bold text-lg text-[#006A4E] leading-none">mySBUM</h1>
                     <span class="text-[10px] text-gray-400 font-semibold tracking-wider">POLIBATAM</span>
@@ -48,12 +48,6 @@
                         Persetujuan
                     </a>
 
-                    <a href="{{ route('riwayat.pj') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('riwayat.pj') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">
-                        <i class="fa-solid fa-rotate-left w-5"></i>
-                        Riwayat
-                    </a>
-
                     {{-- ========================================== --}}
                     {{-- 2. MENU PIC (pic) --}}
                     {{-- ========================================== --}}
@@ -64,32 +58,11 @@
                         Dashboard
                     </a>
 
-                    <a href="{{ route('ruangan.pic') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('ruangan.pic') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">
-                        <i class="fa-regular fa-building w-5"></i>
-                        Peminjaman Ruangan
-                    </a>
-
-                    <a href="{{ route('peralatan.pic') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('peralatan.pic') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">
-                        <i class="fa-solid fa-box-archive w-5"></i>
-                        Peminjaman Alat
-                    </a>
-
                     <a href="{{ route('persetujuan.pic') }}"
                         class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('persetujuan.pic') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">
                         <i class="fa-regular fa-circle-check w-5"></i>
                         Persetujuan
                     </a>
-
-                    <a href="{{ route('riwayat.pic') }}"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('riwayat.pic') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">
-                        <i class="fa-solid fa-rotate-left w-5"></i>
-                        Riwayat
-                    </a>
-
-                    <p class="text-[10px] font-bold text-gray-400 tracking-wider pt-4 pb-2 px-3 uppercase">KELOLA INVENTARIS
-                    </p>
 
                     <a href="{{ route('kelola.ruangan.pic') }}"
                         class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('kelola.ruangan.pic') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">
@@ -158,9 +131,6 @@
                         <i class="fa-regular fa-calendar-days w-5"></i>
                         Kalender Peminjaman
                     </a>
-
-                    <p class="text-[10px] font-bold text-gray-400 tracking-wider pt-4 pb-2 px-3 uppercase">MANAJEMEN AKUN
-                    </p>
 
                     <a href="{{ route('admin.kepala') }}"
                         class="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all {{ request()->routeIs('admin.kepala') || request()->routeIs('admin.create.kepala') ? 'bg-[#006A4E] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700' }}">

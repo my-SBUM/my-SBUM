@@ -28,7 +28,7 @@
             <!-- Sidebar Header / Logo -->
             <div class="p-6 flex items-center justify-between border-b border-gray-50">
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset('storage/images/logo.png') }}" alt="Logo mySBUM"
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo mySBUM"
                         class="w-10 h-10 object-contain">
                     <div>
                         <h1 class="font-bold text-lg text-[#006A4E] leading-none">mySBUM</h1>

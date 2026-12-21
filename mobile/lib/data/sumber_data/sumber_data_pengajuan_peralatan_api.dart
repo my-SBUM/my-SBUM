@@ -140,6 +140,12 @@ class ApiEquipmentRequestDataSource {
             final status = item['status'];
             final quantity = item['quantity'];
             final reason = item['reason'];
+            final imageUrl = item['image_url'];
+            final equipmentLocation = item['equipment_location'];
+            final equipmentStock = item['equipment_stock'];
+            final equipmentDescription = item['equipment_description'];
+            final equipmentPicName = item['equipment_pic_name'];
+            final equipmentPicPhone = item['equipment_pic_phone'];
             final rejectedBy = item['rejected_by'];
             final parsedId = id is int ? id : int.tryParse(id.toString());
 
@@ -156,6 +162,13 @@ class ApiEquipmentRequestDataSource {
                 quantity is! int ||
                 quantity < 1 ||
                 (reason != null && reason is! String) ||
+                (imageUrl != null && imageUrl is! String) ||
+                (equipmentLocation != null && equipmentLocation is! String) ||
+                (equipmentStock != null && equipmentStock is! int) ||
+                (equipmentDescription != null &&
+                    equipmentDescription is! String) ||
+                (equipmentPicName != null && equipmentPicName is! String) ||
+                (equipmentPicPhone != null && equipmentPicPhone is! String) ||
                 (rejectedBy != null && rejectedBy is! String)) {
               throw const FormatException(
                 'Data riwayat peralatan tidak valid.',
@@ -194,6 +207,13 @@ class ApiEquipmentRequestDataSource {
               isRoom: false,
               reason: reason as String?,
               quantity: quantity,
+              equipmentImageUrl: imageUrl as String?,
+              equipmentCode: equipmentCode as String?,
+              equipmentLocation: equipmentLocation as String?,
+              equipmentStock: equipmentStock as int?,
+              equipmentDescription: equipmentDescription as String?,
+              equipmentPicName: equipmentPicName as String?,
+              equipmentPicPhone: equipmentPicPhone as String?,
               approvalStages: parseApprovalStages(item['approval_stages']),
               rejectedBy: rejectedBy as String?,
             );

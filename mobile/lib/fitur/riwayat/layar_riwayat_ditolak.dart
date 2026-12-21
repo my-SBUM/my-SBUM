@@ -34,6 +34,16 @@ class DitolakScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isCanceled = record?.status == 'Dibatalkan';
+    final statusLabel = isCanceled ? 'Dibatalkan' : 'Ditolak';
+    final statusTitle = isCanceled ? 'Pengajuan Dibatalkan' : 'Pengajuan Ditolak';
+    final reasonLabel = isCanceled
+        ? 'Alasan pembatalan'
+        : 'Alasan penolakan';
+    final actorLabel = isCanceled ? 'Dibatalkan oleh' : 'Ditolak oleh';
+    final extraLabel = isCanceled
+        ? 'Pengajuan ini tidak dapat diproses kembali.'
+        : 'Silakan pilih sesi waktu atau ruangan yang lain.';
     // Data ruangan memakai data contoh yang sama dengan layar Diterima.
     // ID dan alasan diambil dari record yang diklik (jika ada).
     final detail = const RequestRepositoryImpl().getSampleStatusDetail();
@@ -48,7 +58,9 @@ class DitolakScreen extends StatelessWidget {
     final requestPic = record?.pic;
     final imageUrl = record == null
         ? detail.imageUrl
-        : record!.roomImageUrl ?? '';
+        : record!.isRoom
+        ? record!.roomImageUrl ?? ''
+        : record!.equipmentImageUrl ?? '';
     final capacity = record == null
         ? detail.capacity
         : record!.capacity != null && record!.capacity! > 0
@@ -62,7 +74,7 @@ class DitolakScreen extends StatelessWidget {
         : record!.facilities ?? const <String>[];
     final reason = (record?.reason != null && record!.reason!.isNotEmpty)
         ? record!.reason!
-        : 'Alasan penolakan belum tersedia.';
+        : '$reasonLabel belum tersedia.';
 
     return AppScaffold(
       showBackground: true,
@@ -154,7 +166,7 @@ class DitolakScreen extends StatelessWidget {
                                         color: _C.redBadgeBg,
                                         borderRadius: BorderRadius.circular(16),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           CircleAvatar(
@@ -163,7 +175,7 @@ class DitolakScreen extends StatelessWidget {
                                           ),
                                           SizedBox(width: 10),
                                           Text(
-                                            'Ditolak',
+                                            statusLabel,
                                             style: TextStyle(
                                               fontSize: 14.5,
                                               fontWeight: FontWeight.w700,
@@ -212,8 +224,8 @@ class DitolakScreen extends StatelessWidget {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            const Text(
-                                              'Pengajuan Ditolak',
+                                            Text(
+                                              statusTitle,
                                               style: TextStyle(
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w800,
@@ -222,7 +234,7 @@ class DitolakScreen extends StatelessWidget {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              'Alasan: $reason',
+                                              '$reasonLabel: $reason',
                                               style: const TextStyle(
                                                 fontSize: 14,
                                                 color: _C.red,
@@ -232,7 +244,7 @@ class DitolakScreen extends StatelessWidget {
                                             if (record?.rejectedBy != null) ...[
                                               const SizedBox(height: 4),
                                               Text(
-                                                'Ditolak oleh: ${record!.rejectedBy}',
+                                                '$actorLabel: ${record!.rejectedBy}',
                                                 style: const TextStyle(
                                                   fontSize: 13,
                                                   color: _C.red,
@@ -241,8 +253,8 @@ class DitolakScreen extends StatelessWidget {
                                               ),
                                             ],
                                             const SizedBox(height: 2),
-                                            const Text(
-                                              'Silakan pilih sesi waktu atau ruangan yang lain.',
+                                            Text(
+                                              extraLabel,
                                               style: TextStyle(
                                                 fontSize: 13,
                                                 color: _C.red,
@@ -338,68 +350,136 @@ class DitolakScreen extends StatelessWidget {
                                 const SizedBox(height: 20),
 
                                 // Kartu kapasitas, lokasi, fasilitas
-                                _Card(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _InfoRow(
-                                        icon: Icons.people_outline_rounded,
-                                        label: 'Kapasitas',
-                                        value: capacity,
-                                      ),
-                                      const _CardDivider(),
-                                      _InfoRow(
-                                        icon: Icons.apartment_outlined,
-                                        label: 'Lokasi',
-                                        value: location,
-                                      ),
-                                      const _CardDivider(),
-                                      const Row(
-                                        children: [
-                                          Icon(
-                                            Icons.checklist_rounded,
-                                            size: 24,
-                                            color: _C.green,
-                                          ),
-                                          SizedBox(width: 14),
-                                          Text(
-                                            'Fasilitas Ruangan',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              color: _C.muted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          left: 38,
+                                if (record != null && !record!.isRoom)
+                                  _Card(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _InfoRow(
+                                          icon: Icons.qr_code_rounded,
+                                          label: 'Kode Alat',
+                                          value: record!.equipmentCode ?? '-',
                                         ),
-                                        child: Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.inventory_2_outlined,
+                                          label: 'Jumlah Dipinjam',
+                                          value: record!.quantity != null
+                                              ? '${record!.quantity} unit'
+                                              : 'Belum tersedia',
+                                        ),
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.apartment_outlined,
+                                          label: 'Lokasi Penyimpanan',
+                                          value:
+                                              record!.equipmentLocation ??
+                                              'Belum tersedia',
+                                        ),
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.badge_outlined,
+                                          label: 'Nama PIC',
+                                          value:
+                                              record!.equipmentPicName ??
+                                              'Belum tersedia',
+                                        ),
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.phone_outlined,
+                                          label: 'No. HP PIC',
+                                          value:
+                                              record!.equipmentPicPhone ??
+                                              'Belum tersedia',
+                                        ),
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.description_outlined,
+                                          label: 'Deskripsi',
+                                          value:
+                                              record!.equipmentDescription ??
+                                              'Belum ada deskripsi',
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else
+                                  _Card(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _InfoRow(
+                                          icon: Icons.qr_code_rounded,
+                                          label: 'Kode Ruangan',
+                                          value: record == null
+                                              ? '-'
+                                              : (RegExp(r'\(([^)]+)\)\s*$')
+                                                        .firstMatch(
+                                                          record!.title,
+                                                        )
+                                                        ?.group(1) ??
+                                                    '-'),
+                                        ),
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.people_outline_rounded,
+                                          label: 'Kapasitas',
+                                          value: capacity,
+                                        ),
+                                        const _CardDivider(),
+                                        _InfoRow(
+                                          icon: Icons.apartment_outlined,
+                                          label: 'Lokasi',
+                                          value: location,
+                                        ),
+                                        const _CardDivider(),
+                                        const Row(
                                           children: [
-                                            for (final facility in facilities)
-                                              _FacilityChip(label: facility),
+                                            Icon(
+                                              Icons.checklist_rounded,
+                                              size: 24,
+                                              color: _C.green,
+                                            ),
+                                            SizedBox(width: 14),
+                                            Text(
+                                              'Fasilitas Ruangan',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                color: _C.muted,
+                                              ),
+                                            ),
                                           ],
                                         ),
-                                      ),
-                                      if (facilities.isEmpty)
-                                        const Padding(
-                                          padding: EdgeInsets.only(left: 38),
-                                          child: Text(
-                                            'Belum ada fasilitas terdaftar',
-                                            style: TextStyle(
-                                              color: _C.muted,
-                                              fontSize: 13,
-                                            ),
+                                        const SizedBox(height: 8),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 38,
+                                          ),
+                                          child: Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: [
+                                              for (final facility in facilities)
+                                                _FacilityChip(label: facility),
+                                            ],
                                           ),
                                         ),
-                                    ],
+                                        if (facilities.isEmpty)
+                                          const Padding(
+                                            padding: EdgeInsets.only(left: 38),
+                                            child: Text(
+                                              'Belum ada fasilitas terdaftar',
+                                              style: TextStyle(
+                                                color: _C.muted,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
                                 const SizedBox(height: 20),
 
                                 // Kartu informasi peminjam

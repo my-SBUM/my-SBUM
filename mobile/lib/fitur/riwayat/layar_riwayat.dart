@@ -181,6 +181,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       'Menunggu' => AppRoutes.riwayatMenunggu,
       'Diterima' => AppRoutes.riwayatDiterima,
       'Ditolak' => AppRoutes.riwayatDitolak,
+      'Dibatalkan' => AppRoutes.riwayatDibatalkan,
       _ => null,
     };
     if (route == null) return;

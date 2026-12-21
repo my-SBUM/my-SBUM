@@ -35,6 +35,10 @@ class MobileEquipmentRequestTest extends TestCase
             $table->string('name_alat');
             $table->unsignedInteger('stok')->default(0);
             $table->string('status_alat');
+            $table->string('path_foto')->nullable();
+            $table->string('lokasi_penyimpanan')->nullable();
+            $table->text('deskripsi_alat')->nullable();
+            $table->unsignedBigInteger('id_number_pic')->nullable();
         });
         Schema::create('peminjaman', function (Blueprint $table): void {
             $table->id('id_peminjaman');
@@ -120,6 +124,7 @@ class MobileEquipmentRequestTest extends TestCase
             'name_alat' => 'Kamera',
             'stok' => 1,
             'status_alat' => 'tersedia',
+            'path_foto' => 'peralatan/kamera.jpg',
         ]);
 
         $migration = require database_path(
@@ -217,10 +222,52 @@ class MobileEquipmentRequestTest extends TestCase
             ->assertJsonPath('data.0.activity', 'Dokumentasi kegiatan')
             ->assertJsonPath('data.0.quantity', 1)
             ->assertJsonPath('data.0.responsible_name', 'Dosen Aktif')
+            ->assertJsonPath('data.0.image_url', url('api/alats/8/image'))
+            ->assertJsonPath('data.0.equipment_location', null)
+            ->assertJsonPath('data.0.equipment_stock', 0)
             ->assertJsonPath('data.0.status', 'disetujui')
             ->assertJsonPath('data.0.approval_stages.0.status', 'disetujui')
             ->assertJsonPath('data.0.approval_stages.1.status', 'disetujui')
             ->assertJsonPath('data.0.approval_stages.2.status', 'disetujui');
+    }
+
+    public function test_borrower_can_see_equipment_cancellation_reason(): void
+    {
+        $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
+            ->postJson('/api/equipment-requests', [
+                'equipment_id' => 8,
+                'responsible_id_number' => 20001,
+                'activity' => 'Dokumentasi kegiatan',
+                'date' => now()->addDay()->toDateString(),
+                'start_time' => '09:00',
+                'end_time' => '11:30',
+                'quantity' => 1,
+            ])
+            ->assertCreated();
+
+        $equipmentRequest = DB::table('mobile_equipment_requests')->first();
+        $peminjamanId = $equipmentRequest->peminjaman_id;
+        DB::table('peminjaman')
+            ->where('id_peminjaman', $peminjamanId)
+            ->update(['status_persetujuan' => 'dibatalkan']);
+        DB::table('notifikasis')->insert([
+            'id_peminjam' => '10001',
+            'sumber_tabel' => 'peminjaman',
+            'id_referensi' => (string) $peminjamanId,
+            'tahap' => 'Dibatalkan',
+            'status_peminjaman' => 'Dibatalkan oleh Kepala SBUM',
+            'judul' => 'Peminjaman Dibatalkan',
+            'pesan' => 'Peminjaman Anda dibatalkan oleh Kepala SBUM. Alasan: Kegiatan dibatalkan kepala.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
+            ->getJson('/api/equipment-requests')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'dibatalkan')
+            ->assertJsonPath('data.0.rejected_by', 'Kepala SBUM')
+            ->assertJsonPath('data.0.reason', 'Kegiatan dibatalkan kepala.');
     }
 
     public function test_borrower_can_see_equipment_rejection_stage_and_reason(): void

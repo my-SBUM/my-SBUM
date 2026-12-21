@@ -14,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 
 class MobileRoomRequestController extends Controller
 {
@@ -157,23 +156,15 @@ class MobileRoomRequestController extends Controller
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'notes' => ['nullable', 'string', 'max:5000'],
-            'attachment' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
         ]);
 
         $startMinutes = $this->timeInMinutes($data['start_time']);
         $endMinutes = $this->timeInMinutes($data['end_time']);
-        $attachment = $request->file('attachment');
-        $attachmentContent = $attachment?->get();
-        if ($attachment !== null && $attachmentContent === false) {
-            throw new RuntimeException('Lampiran PDF tidak dapat dibaca.');
-        }
-
         $peminjaman = DB::transaction(function () use (
             $request,
             $data,
             $startMinutes,
-            $endMinutes,
-            $attachmentContent
+            $endMinutes
         ): Peminjaman {
             $now = now();
             $peminjaman = Peminjaman::query()->create([
@@ -235,7 +226,6 @@ class MobileRoomRequestController extends Controller
                 'end_time' => $data['end_time'].':00',
                 'duration_minutes' => $endMinutes - $startMinutes,
                 'notes' => $data['notes'] ?? null,
-                'attachment_content' => $attachmentContent,
                 'status' => 'menunggu',
             ]);
 

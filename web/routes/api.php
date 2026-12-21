@@ -91,14 +91,18 @@ Route::middleware('auth:sanctum')->group(function () {
     })->whereNumber('notificationId');
 
     // Tracking Tahap Persetujuan 1 Peminjaman (PJ -> PIC -> Admin)
-    Route::get('tracking-peminjaman/{sumberTabel}/{idReferensi}', function (string $sumberTabel, string $idReferensi) {
+    Route::get('tracking-peminjaman/{sumberTabel}/{idReferensi}', function (Request $request, string $sumberTabel, string $idReferensi) {
         if (!Schema::hasTable('notifikasis')) {
             return response()->json(['data' => []]);
         }
 
+        $user = $request->user();
+        $userId = (string) ($user->id_number ?? $user->id);
+
         $history = DB::table('notifikasis')
             ->where('sumber_tabel', $sumberTabel)
             ->where('id_referensi', $idReferensi)
+            ->where('id_peminjam', $userId) // Cegah IDOR tracking milik user lain
             ->orderBy('id')
             ->get(['tahap', 'status_peminjaman', 'judul', 'pesan', 'created_at']);
 

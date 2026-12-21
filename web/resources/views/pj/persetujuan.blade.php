@@ -63,29 +63,98 @@
                     <span>&gt;</span>
                     <span class="text-[#006A4E] font-semibold">Persetujuan</span>
                 </nav>
-                <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Halaman Peminjaman</h1>
+                <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Halaman Persetujuan</h1>
                 <p class="text-xs text-gray-500 mt-1">
                     Pantau dan setujui seluruh peminjaman alat atau ruangan
                 </p>
             </div>
 
-            <!-- Overview Status Cards (3 Columns - Dinamis dari Database) -->
+            @php
+                // Filter data khusus role Penanggung Jawab (PJ):
+                // - Menunggu murni di tahap PJ
+                // - Sudah disetujui PJ (lanjut ke PIC/Admin/Final)
+                // - Ditolak oleh PJ saja (tidak menampilkan penolakan PIC/Admin atau pembatalan Kepala SBUM)
+                $pjItems = collect($items ?? [])->filter(function ($item) {
+                    $status = strtolower($item['status'] ?? '');
+                    $tahap = strtolower($item['status_tahap'] ?? '');
+
+                    // Kecualikan yang ditolak/dibatalkan oleh role selain PJ
+                    if (
+                        str_contains($tahap, 'ditolak oleh pic') ||
+                        str_contains($tahap, 'ditolak pic') ||
+                        str_contains($tahap, 'ditolak oleh admin') ||
+                        str_contains($tahap, 'ditolak admin') ||
+                        str_contains($tahap, 'ditolak oleh kepala') ||
+                        str_contains($tahap, 'dibatalkan')
+                    ) {
+                        return false;
+                    }
+
+                    // Tampilkan jika masih menunggu PJ
+                    $isMenungguPj = $status === 'menunggu'
+                        && !str_contains($tahap, 'menunggu pic')
+                        && !str_contains($tahap, 'menunggu admin')
+                        && !str_contains($tahap, 'disetujui')
+                        && !str_contains($tahap, 'ditolak');
+
+                    // Tampilkan jika sudah disetujui PJ (lanjut ke tahap berikutnya)
+                    $isDisetujuiPj = str_contains($tahap, 'disetujui pj')
+                        || str_contains($tahap, 'menunggu pic')
+                        || str_contains($tahap, 'disetujui pic')
+                        || str_contains($tahap, 'menunggu admin')
+                        || str_contains($tahap, 'disetujui final');
+
+                    // Tampilkan jika ditolak oleh Penanggung Jawab
+                    $isDitolakPj = str_contains($tahap, 'ditolak oleh penanggung jawab')
+                        || str_contains($tahap, 'ditolak pj');
+
+                    return $isMenungguPj || $isDisetujuiPj || $isDitolakPj;
+                })->values();
+
+                // Hitung indikator langsung dari $pjItems yang sudah difilter
+                $pjDisetujui = $pjItems->filter(function ($item) {
+                    $tahap = strtolower($item['status_tahap'] ?? '');
+                    return str_contains($tahap, 'disetujui pj')
+                        || str_contains($tahap, 'menunggu pic')
+                        || str_contains($tahap, 'disetujui pic')
+                        || str_contains($tahap, 'menunggu admin')
+                        || str_contains($tahap, 'disetujui final');
+                })->count();
+
+                $pjMenunggu = $pjItems->filter(function ($item) {
+                    $status = strtolower($item['status'] ?? '');
+                    $tahap = strtolower($item['status_tahap'] ?? '');
+                    return $status === 'menunggu'
+                        && !str_contains($tahap, 'menunggu pic')
+                        && !str_contains($tahap, 'menunggu admin')
+                        && !str_contains($tahap, 'disetujui')
+                        && !str_contains($tahap, 'ditolak');
+                })->count();
+
+                $pjDitolak = $pjItems->filter(function ($item) {
+                    $tahap = strtolower($item['status_tahap'] ?? '');
+                    return str_contains($tahap, 'ditolak oleh penanggung jawab')
+                        || str_contains($tahap, 'ditolak pj');
+                })->count();
+            @endphp
+
+            <!-- Overview Status Cards (3 Columns - Khusus Role PJ) -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-                <!-- Card 1: Telah Disetujui -->
+                <!-- Card 1: Disetujui -->
                 <div
-                    class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex items-center gap-4">
+                    class="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex items-center gap-4">
                     <div
-                        class="w-12 h-12 rounded-2xl bg-emerald-100/70 text-emerald-600 flex items-center justify-center shrink-0">
+                        class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-check text-lg"></i>
                     </div>
                     <div>
-                        <span class="text-3xl font-bold text-gray-800">{{ $stats['disetujui'] ?? 0 }}</span>
-                        <p class="text-xs font-semibold text-gray-400 mt-0.5">Telah disetujui</p>
+                        <span class="text-3xl font-bold text-gray-800">{{ $pjDisetujui }}</span>
+                        <p class="text-xs font-semibold text-emerald-800 mt-0.5">Disetujui</p>
                     </div>
                 </div>
 
-                <!-- Card 2: Perlu Disetujui (Highlight) -->
+                <!-- Card 2: Menunggu -->
                 <div
                     class="bg-amber-50/40 p-5 rounded-2xl border border-amber-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex items-center justify-between">
                     <div class="flex items-center gap-4">
@@ -94,27 +163,27 @@
                             <i class="fa-regular fa-clock text-lg"></i>
                         </div>
                         <div>
-                            <span class="text-3xl font-bold text-gray-800">{{ $stats['menunggu'] ?? 0 }}</span>
-                            <p class="text-xs font-semibold text-amber-800 mt-0.5">Perlu disetujui</p>
+                            <span class="text-3xl font-bold text-gray-800">{{ $pjMenunggu }}</span>
+                            <p class="text-xs font-semibold text-amber-800 mt-0.5">Menunggu</p>
                         </div>
                     </div>
-                    @if (($stats['menunggu'] ?? 0) > 0)
+                    @if ($pjMenunggu > 0)
                         <span class="px-3 py-1 bg-amber-500 text-white text-[10px] font-bold rounded-full shadow-sm">
                             Butuh aksi
                         </span>
                     @endif
                 </div>
 
-                <!-- Card 3: Telah Ditolak -->
+                <!-- Card 3: Ditolak -->
                 <div
-                    class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex items-center gap-4">
+                    class="bg-red-50/40 p-5 rounded-2xl border border-red-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex items-center gap-4">
                     <div
-                        class="w-12 h-12 rounded-2xl bg-red-100/70 text-red-500 flex items-center justify-center shrink-0">
+                        class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </div>
                     <div>
-                        <span class="text-3xl font-bold text-gray-800">{{ $stats['ditolak'] ?? 0 }}</span>
-                        <p class="text-xs font-semibold text-gray-400 mt-0.5">Telah ditolak</p>
+                        <span class="text-3xl font-bold text-gray-800">{{ $pjDitolak }}</span>
+                        <p class="text-xs font-semibold text-red-800 mt-0.5">Ditolak</p>
                     </div>
                 </div>
 
@@ -162,17 +231,36 @@
 
             </div>
 
-            <!-- Cards Grid: List Peminjaman (2 Columns - Dinamis dari Database) -->
+            <!-- Cards Grid: List Peminjaman (2 Columns - Khusus Role PJ) -->
             <div id="cardsContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                @forelse ($items as $item)
+                @forelse ($pjItems as $item)
                     @php
                         $isApproved = $item['status'] === 'Disetujui';
                         $isRejected = $item['status'] === 'Ditolak';
                         $statusTahap = $item['status_tahap'] ?? $item['status'];
+                        $tahapLower = strtolower($statusTahap);
 
-                        $badgeClass = $isApproved
+                        $sudahDiprosesPJ = str_contains($tahapLower, 'menunggu pic')
+                            || str_contains($tahapLower, 'menunggu admin')
+                            || str_contains($tahapLower, 'disetujui')
+                            || str_contains($tahapLower, 'ditolak')
+                            || str_contains($tahapLower, 'dibatalkan');
+
+                        // Status khusus untuk filter dropdown di halaman PJ
+                        $pjFilterStatus = match (true) {
+                            str_contains($tahapLower, 'disetujui pj')
+                            || str_contains($tahapLower, 'menunggu pic')
+                            || str_contains($tahapLower, 'disetujui pic')
+                            || str_contains($tahapLower, 'menunggu admin')
+                            || str_contains($tahapLower, 'disetujui final') => 'Disetujui',
+                            str_contains($tahapLower, 'ditolak oleh penanggung jawab')
+                            || str_contains($tahapLower, 'ditolak pj') => 'Ditolak',
+                            default => 'Menunggu',
+                        };
+
+                        $badgeClass = $pjFilterStatus === 'Disetujui'
                             ? 'bg-emerald-100 text-emerald-700'
-                            : ($isRejected ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
+                            : ($pjFilterStatus === 'Ditolak' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
 
                         $roleBadgeClass = strtolower($item['role']) === 'mahasiswa'
                             ? 'bg-emerald-100 text-emerald-700'
@@ -184,7 +272,7 @@
                     @endphp
 
                     <div class="peminjaman-card bg-white rounded-2xl border border-gray-100 p-6 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col justify-between"
-                        data-kategori="{{ $item['kategori'] }}" data-status="{{ $item['status'] }}"
+                        data-kategori="{{ $item['kategori'] }}" data-status="{{ $pjFilterStatus }}"
                         data-search="{{ strtolower($item['kode'] . ' ' . $item['nama_aset'] . ' ' . $item['peminjam'] . ' ' . $item['kegiatan'] . ' ' . $statusTahap) }}">
                         <div>
                             <!-- Header Card -->
@@ -208,30 +296,34 @@
                             </div>
 
                             <!-- User Info -->
-                            <div class="flex items-center gap-2 mt-4 mb-3">
-                                <h4 class="font-bold text-gray-800 text-sm">{{ $item['peminjam'] }}</h4>
-                                <span class="px-2 py-0.5 {{ $roleBadgeClass }} text-[10px] font-semibold rounded">
-                                    {{ $item['role'] }}
-                                </span>
+                            <div class="mt-4 mb-3">
+                                <p class="text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Nama Peminjam
+                                </p>
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-bold text-gray-800 text-sm">{{ $item['peminjam'] }}</h4>
+                                    <span class="px-2 py-0.5 {{ $roleBadgeClass }} text-[10px] font-semibold rounded">
+                                        {{ $item['role'] }}
+                                    </span>
+                                </div>
                             </div>
 
                             <!-- Details Grid / List -->
                             <div class="bg-[#F8FAFC] rounded-xl p-4 text-xs space-y-2 text-gray-600">
                                 <div class="grid grid-cols-3 gap-2">
                                     <span class="text-gray-400 font-medium flex items-center gap-2">
-                                        <i class="fa-regular fa-envelope w-3.5 text-center"></i> Email
+                                        <i class="fa-regular fa-envelope w-3.5 text-center"></i> Email Peminjam
                                     </span>
                                     <span class="col-span-2 font-medium text-gray-800">: {{ $item['email'] }}</span>
                                 </div>
                                 <div class="grid grid-cols-3 gap-2">
                                     <span class="text-gray-400 font-medium flex items-center gap-2">
-                                        <i class="fa-regular fa-user w-3.5 text-center"></i> PIC
+                                        <i class="fa-regular fa-user w-3.5 text-center"></i> Nama PIC
                                     </span>
                                     <span class="col-span-2 font-medium text-gray-800">: {{ $item['pic'] }}</span>
                                 </div>
                                 <div class="grid grid-cols-3 gap-2">
                                     <span class="text-gray-400 font-medium flex items-center gap-2">
-                                        <i class="fa-solid fa-phone w-3.5 text-center"></i> Nomor Telp
+                                        <i class="fa-solid fa-phone w-3.5 text-center"></i> No. Telp Peminjam
                                     </span>
                                     <span class="col-span-2 font-medium text-gray-800">: {{ $item['telp'] }}</span>
                                 </div>
@@ -246,12 +338,6 @@
                                         <i class="fa-regular fa-clock w-3.5 text-center"></i> Waktu
                                     </span>
                                     <span class="col-span-2 font-medium text-gray-800">: {{ $item['waktu'] }}</span>
-                                </div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <span class="text-gray-400 font-medium flex items-center gap-2">
-                                        <i class="fa-solid fa-tag w-3.5 text-center"></i> Jenis
-                                    </span>
-                                    <span class="col-span-2 font-medium text-gray-800">: {{ $item['jenis'] }}</span>
                                 </div>
                                 <div class="grid grid-cols-3 gap-2">
                                     <span class="text-gray-400 font-medium flex items-center gap-2">
@@ -272,18 +358,13 @@
                         </div>
 
                         <!-- Action Buttons -->
-                        @if ($item['status'] === 'Menunggu')
+                        @if ($item['status'] === 'Menunggu' && !$sudahDiprosesPJ)
                             <div class="grid grid-cols-2 gap-3 mt-5">
-                                <form action="{{ route('persetujuan.update') }}" method="POST">
-                                    @csrf
-                                    <input type="hidden" name="source" value="{{ $item['source'] }}">
-                                    <input type="hidden" name="row_id" value="{{ $item['row_id'] }}">
-
-                                    <button type="submit" name="aksi" value="setujui"
-                                        class="w-full bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm">
-                                        <i class="fa-solid fa-check text-xs"></i> Setujui
-                                    </button>
-                                </form>
+                                <button type="button"
+                                    onclick="openApproveModal('{{ $item['source'] }}', '{{ $item['row_id'] }}', '{{ addslashes($item['nama_aset']) }}', '{{ addslashes($item['peminjam']) }}')"
+                                    class="w-full bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm">
+                                    <i class="fa-solid fa-check text-xs"></i> Setujui
+                                </button>
 
                                 <button type="button"
                                     onclick="openRejectModal('{{ $item['source'] }}', '{{ $item['row_id'] }}', '{{ addslashes($item['nama_aset']) }}', '{{ addslashes($item['peminjam']) }}')"
@@ -300,7 +381,7 @@
                 @empty
                     <div
                         class="col-span-full bg-white rounded-2xl border border-gray-100 p-10 text-center text-xs text-gray-400">
-                        Belum ada data pengajuan peminjaman di database.
+                        Belum ada data pengajuan peminjaman untuk role Penanggung Jawab (PJ).
                     </div>
                 @endforelse
             </div>
@@ -312,6 +393,59 @@
             </div>
 
         </main>
+    </div>
+
+    <!-- MODAL POP-UP KONFIRMASI PERSETUJUAN -->
+    <div id="approveModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-[1px] p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            <!-- Header Modal -->
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-emerald-100 text-[#006A4E] flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-circle-check text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-sm">Konfirmasi Persetujuan</h3>
+                        <p id="approveModalSubtitle" class="text-[11px] text-gray-400">Pengajuan peminjaman</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeApproveModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <!-- Form Persetujuan -->
+            <form action="{{ route('persetujuan.update') }}" method="POST" class="p-6 space-y-4">
+                @csrf
+                <input type="hidden" name="source" id="approveSource">
+                <input type="hidden" name="row_id" id="approveRowId">
+                <input type="hidden" name="aksi" value="setujui">
+
+                <div
+                    class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-4 text-xs text-gray-700 leading-relaxed">
+                    Apakah Anda yakin ingin <span class="font-bold text-[#006A4E]">menyetujui</span> pengajuan
+                    peminjaman
+                    <span id="approveAsetName" class="font-bold text-gray-900"></span> oleh
+                    <span id="approvePeminjamName" class="font-bold text-gray-900"></span>?
+                    <p class="text-[11px] text-gray-500 mt-1.5">
+                        Status peminjaman akan diperbarui dan notifikasi akan dikirim ke peminjam.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button type="button" onclick="closeApproveModal()"
+                        class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold transition-all">
+                        Batal
+                    </button>
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-[#006A4E] hover:bg-[#004D39] text-white text-xs font-bold transition-all shadow-sm">
+                        Ya, Setujui Peminjaman
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- MODAL POP-UP KONFIRMASI PENOLAKAN & ALASAN -->
@@ -368,6 +502,24 @@
     </div>
 
     <script>
+        function openApproveModal(source, rowId, namaAset, peminjam) {
+            document.getElementById('approveSource').value = source;
+            document.getElementById('approveRowId').value = rowId;
+            document.getElementById('approveModalSubtitle').textContent = `${namaAset} • ${peminjam}`;
+            document.getElementById('approveAsetName').textContent = namaAset;
+            document.getElementById('approvePeminjamName').textContent = peminjam;
+
+            const modal = document.getElementById('approveModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeApproveModal() {
+            const modal = document.getElementById('approveModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
         function openRejectModal(source, rowId, namaAset, peminjam) {
             document.getElementById('rejectSource').value = source;
             document.getElementById('rejectRowId').value = rowId;
@@ -393,6 +545,12 @@
             const searchInput = document.getElementById('searchInput');
             const cards = document.querySelectorAll('.peminjaman-card');
             const emptyState = document.getElementById('emptyFilterState');
+
+            document.getElementById('approveModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'approveModal') {
+                    closeApproveModal();
+                }
+            });
 
             document.getElementById('rejectModal')?.addEventListener('click', (e) => {
                 if (e.target.id === 'rejectModal') {

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +13,7 @@ import 'package:my_sbum/fitur/pengajuan/layar_pengajuan_ruangan_tahap_3.dart';
 import 'package:my_sbum/fitur/riwayat/layar_riwayat.dart';
 import 'package:my_sbum/fitur/riwayat/layar_riwayat_ditolak.dart';
 import 'package:my_sbum/fitur/riwayat/layar_riwayat_menunggu.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_lokal.dart';
 import 'package:my_sbum/model/catatan_pengajuan.dart';
 import 'package:my_sbum/model/ruangan.dart';
 
@@ -92,6 +96,27 @@ void main() {
           '{"data":[{"id":43,"room_name":"Ruang Seminar","activity":"Seminar","date":"2026-12-07","start_time":"09:00:00","end_time":"11:30:00","status":"ditolak","responsible_name":"Dosen Aktif","reason":"Jadwal ruangan berbenturan.","rejected_by":"PIC","approval_stages":[{"stage":"Penanggung Jawab","status":"disetujui"},{"stage":"PIC","status":"ditolak"},{"stage":"Admin SBUM","status":"menunggu"}]}]}',
           200,
         );
+
+        test(
+          'alasan pembatalan oleh Kepala SBUM dimuat dari riwayat ruangan',
+          () async {
+            final client = MockClient((request) async {
+              return http.Response(
+                '{"data":[{"id":44,"room_name":"Ruang Rapat","activity":"Rapat","date":"2026-12-07","start_time":"09:00:00","end_time":"11:30:00","status":"dibatalkan","responsible_name":"Dosen Aktif","reason":"Kegiatan dibatalkan kepala.","rejected_by":"Kepala SBUM","approval_stages":[{"stage":"Penanggung Jawab","status":"disetujui"},{"stage":"PIC","status":"disetujui"},{"stage":"Admin SBUM","status":"menunggu"}]}]}',
+                200,
+              );
+            });
+
+            final records = await http.runWithClient(
+              () => const ApiRoomRequestDataSource().getMyRoomRequests(),
+              () => client,
+            );
+
+            expect(records.single.status, 'Dibatalkan');
+            expect(records.single.reason, 'Kegiatan dibatalkan kepala.');
+            expect(records.single.rejectedBy, 'Kepala SBUM');
+          },
+        );
       });
 
       final records = await http.runWithClient(
@@ -171,12 +196,41 @@ void main() {
 
     expect(find.text('Tahap Persetujuan'), findsOneWidget);
     expect(
-      find.textContaining('Alasan: Jadwal ruangan berbenturan.'),
+      find.textContaining('Alasan penolakan: Jadwal ruangan berbenturan.'),
       findsOneWidget,
     );
     expect(find.text('Ditolak oleh: PIC'), findsOneWidget);
     expect(find.text('Penanggung Jawab'), findsOneWidget);
     expect(find.text('Admin SBUM'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('detail pembatalan menampilkan alasan dan pembatal oleh Kepala', (
+    tester,
+  ) async {
+    const record = RequestRecord(
+      id: '#REQ-000044',
+      title: 'Ruang Rapat',
+      date: '07-12-2026 • 09:00 – 11:30 WIB',
+      pic: 'Rapat • Penanggung jawab: Dosen Aktif',
+      status: 'Dibatalkan',
+      isRoom: true,
+      reason: 'Kegiatan dibatalkan kepala.',
+      rejectedBy: 'Kepala SBUM',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: DitolakScreen(record: record)),
+    );
+    await tester.pump();
+
+    expect(find.text('Dibatalkan'), findsWidgets);
+    expect(find.text('Pengajuan Dibatalkan'), findsOneWidget);
+    expect(
+      find.textContaining('Alasan pembatalan: Kegiatan dibatalkan kepala.'),
+      findsOneWidget,
+    );
+    expect(find.text('Dibatalkan oleh: Kepala SBUM'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -260,7 +314,7 @@ void main() {
     }, () => client);
   });
 
-  testWidgets('detail riwayat dapat dibuka dan filter dibatalkan tidak ada', (
+  testWidgets('detail riwayat dapat dibuka dan filter dibatalkan tersedia', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(460, 844);
@@ -285,7 +339,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Dibatalkan'), findsNothing);
+    expect(
+      const LocalRequestDataSource().getStatuses(),
+      contains('Dibatalkan'),
+    );
     await tester.tap(find.widgetWithText(ElevatedButton, 'Lihat Detail'));
     await tester.pumpAndSettle();
 
@@ -294,18 +351,17 @@ void main() {
   });
 
   test(
-    'pengajuan ruangan dikirim dengan autentikasi dan lampiran PDF',
+    'pengajuan ruangan dikirim dengan autentikasi tanpa lampiran PDF',
     () async {
       final client = MockClient((request) async {
         expect(request.method, 'POST');
         expect(request.url.path, '/api/room-requests');
         expect(request.headers['Authorization'], 'Bearer token-uji');
-        expect(request.body, contains('name="jenis_kegiatan"'));
-        expect(request.body, contains('akademik'));
-        expect(
-          request.headers['content-type'],
-          startsWith('multipart/form-data; boundary='),
-        );
+        expect(request.headers['content-type'], 'application/json');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['room_id'], 8);
+        expect(body['jenis_kegiatan'], 'akademik');
+        expect(body, isNot(contains('attachment')));
         return http.Response(
           '{"message":"Pengajuan ruangan berhasil disimpan.","data":{"id":1,"status":"menunggu"}}',
           201,
@@ -322,8 +378,6 @@ void main() {
           startTime: '09:00',
           endTime: '11:00',
           notes: 'Kegiatan mahasiswa',
-          attachmentBytes: '%PDF-1.4'.codeUnits,
-          attachmentName: 'surat-izin.pdf',
         ),
         () => client,
       );
@@ -364,14 +418,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Lampiran PDF (opsional)'), findsOneWidget);
+      expect(find.text('Lampiran PDF (opsional)'), findsNothing);
       final dropdowns = find.byType(DropdownButton<String>);
-      expect(dropdowns, findsNWidgets(3));
-      await tester.tap(dropdowns.at(1));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Akademik'));
-      await tester.pumpAndSettle();
-      await tester.tap(dropdowns.last);
+      expect(dropdowns, findsNWidgets(1));
+      await tester.tap(dropdowns.first);
       await tester.pumpAndSettle();
       expect(find.text('Dosen Aktif'), findsOneWidget);
       await tester.tap(find.text('Dosen Aktif'));
@@ -409,18 +459,13 @@ void main() {
       'jamMulai': '09:00',
       'jamSelesai': '11:00',
       'keterangan': 'Kegiatan mahasiswa',
-      'lampiranPdfBytes': '%PDF-1.4'.codeUnits,
-      'lampiranPdfNama': 'surat-izin.pdf',
     };
 
     final client = MockClient((request) async {
       if (request.url.path == '/api/room-requests') {
         expect(request.method, 'POST');
         expect(request.headers['Authorization'], 'Bearer token-uji');
-        expect(
-          request.headers['content-type'],
-          startsWith('multipart/form-data; boundary='),
-        );
+        expect(request.headers['content-type'], 'application/json');
         return http.Response(
           '{"message":"Pengajuan ruangan berhasil disimpan.","data":{"id":1,"status":"menunggu"}}',
           201,
