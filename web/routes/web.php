@@ -84,7 +84,7 @@ Route::middleware(['auth'])->group(function () {
                 ->leftJoin('alats', 'peminjaman.id_alat', '=', 'alats.id_alat')
                 ->leftJoin('users as pic_alat', 'alats.id_number_pic', '=', "pic_alat.{$userPk}")
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
-                ->leftJoin('users as pic_ruang', 'ruangans.id_number', '=', "pic_ruang.{$userPk}")
+                ->leftJoin('users as pic_ruang', 'ruangans.id_number_pic', '=', "pic_ruang.{$userPk}")
                 ->select(
                     'peminjaman.*',
                     "peminjam.{$userNameCol} as peminjam_nama",
