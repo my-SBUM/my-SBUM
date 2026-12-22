@@ -90,7 +90,7 @@ class PersetujuanController extends Controller
                 ->leftJoin('alats', 'peminjaman.id_alat', '=', 'alats.id_alat')
                 ->leftJoin('users as pic_alat', 'alats.id_number_pic', '=', "pic_alat.{$userPk}")
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
-                ->leftJoin('users as pic_ruang', 'ruangans.id_number', '=', "pic_ruang.{$userPk}");
+                ->leftJoin('users as pic_ruang', 'ruangans.id_number_pic', '=', "pic_ruang.{$userPk}");
 
             $selects = [
                 'peminjaman.*',
@@ -159,7 +159,7 @@ class PersetujuanController extends Controller
                 'pk' => 'id_ruangan',
                 'name' => 'name_ruangan',
                 'code' => 'kode_ruangan',
-                'pic_fk' => 'id_number',
+                'pic_fk' => 'id_number_pic',
             ],
         ];
 

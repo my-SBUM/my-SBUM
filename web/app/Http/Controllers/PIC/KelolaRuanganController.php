@@ -106,7 +106,7 @@ class KelolaRuanganController extends Controller
                 'id_gedung' => $idGedung,
                 'nomor_lantai' => $nomorLantai,
                 'kapasitas' => $validated['kapasitas'],
-                'id_number' => $validated['id_number'],
+                'id_number_pic' => $validated['id_number'],
                 'status_ruangan' => $validated['status_ruangan'],
                 'deskripsi_ruangan' => $validated['deskripsi_ruangan'] ?? null,
                 'path_foto' => $fotoBinary,

@@ -33,7 +33,7 @@ class PersetujuanController extends Controller
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
                 ->where(function ($q) use ($picId) {
                     $q->where('alats.id_number_pic', $picId)
-                      ->orWhere('ruangans.id_number', $picId);
+                      ->orWhere('ruangans.id_number_pic', $picId);
                 });
 
             // Hitung indikator khusus PIC (case-insensitive & mencakup variasi status)
