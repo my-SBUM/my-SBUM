@@ -34,7 +34,7 @@ class MobileEquipmentRequestController extends Controller
                 'users as equipment_pic',
                 'equipment_pic.id_number',
                 '=',
-                'alats.id_number',
+                'alats.id_number_pic',
             )
             ->leftJoin(
                 'users as responsible',

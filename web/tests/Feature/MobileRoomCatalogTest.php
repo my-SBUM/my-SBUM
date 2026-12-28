@@ -33,7 +33,7 @@ class MobileRoomCatalogTest extends TestCase
             $table->string('status_ruangan');
             $table->binary('path_foto')->nullable();
             $table->unsignedBigInteger('id_gedung');
-            $table->unsignedBigInteger('id_number');
+            $table->unsignedBigInteger('id_number_pic');
             $table->unsignedBigInteger('nomor_lantai');
             $table->timestamps();
         });
@@ -62,7 +62,7 @@ class MobileRoomCatalogTest extends TestCase
             ]),
             'status_ruangan' => 'maintenance',
             'id_gedung' => 1,
-            'id_number' => 12345,
+            'id_number_pic' => 12345,
             'nomor_lantai' => 2,
         ]);
         DB::table('fasilitas')->insert([

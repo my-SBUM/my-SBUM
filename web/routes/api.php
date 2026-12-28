@@ -36,11 +36,8 @@ Route::get('dashboard/stats', function (Request $request) {
     $statusDisetujui = ['diterima', 'disetujui', 'disetujui admin', 'dipinjam', 'sedang dipinjam'];
     $statusDitolak = ['ditolak', 'rejected'];
 
-    if (Schema::hasTable('peminjaman')) {
-        $baseQuery = DB::table('peminjaman');
-        if ($userId) {
-            $baseQuery->where('id_peminjam', $userId);
-        }
+    if ($userId && Schema::hasTable('peminjaman')) {
+        $baseQuery = DB::table('peminjaman')->where('id_peminjam', $userId);
 
         $prosesSelesai = (clone $baseQuery)
             ->whereIn(DB::raw('LOWER(status_persetujuan)'), array_merge($statusDisetujui, ['selesai']))
@@ -69,10 +66,10 @@ Route::get('dashboard/stats', function (Request $request) {
             if ($isRuangan && Schema::hasTable('ruangans')) {
                 $ruangan = DB::table('ruangans')
                     ->where('id_ruangan', $row->id_ruangan)
-                    ->first(['name_ruangan', 'id_number']);
+                    ->first(['name_ruangan', 'id_number_pic']);
 
                 $judul = $ruangan?->name_ruangan;
-                $picId = $ruangan?->id_number;
+                $picId = $ruangan?->id_number_pic;
             } elseif (!$isRuangan && !empty($row->id_alat) && Schema::hasTable('alats')) {
                 $alat = DB::table('alats')
                     ->where('id_alat', $row->id_alat)
@@ -110,7 +107,7 @@ Route::get('dashboard/stats', function (Request $request) {
         'proses_ditolak' => $prosesDitolak,
         'aktivitas' => $aktivitas->values(),
     ]);
-});
+})->middleware('throttle:60,1');
 
 // Akses File Storage Publik (digunakan oleh foto ruangan & alat)
 Route::get('storage/{path}', function (string $path) {

@@ -228,7 +228,7 @@
                             'jumlah_unit' => $alat->jumlah_unit,
                             'status_alat' => $alat->status_alat,
                             'lokasi_penyimpanan' => $alat->lokasi_penyimpanan ?? '',
-                            'id_number' => (string) ($alat->id_number ?? ''),
+                            'id_number_pic' => (string) ($alat->id_number_pic ?? ''),
                             'foto_url' => $fotoDataUri,
                         ];
                     @endphp
@@ -485,11 +485,11 @@
                                     <label class="block text-xs font-semibold text-gray-700 mb-1.5">
                                         Nama PIC
                                     </label>
-                                    <select name="id_number"
+                                    <select name="id_number_pic"
                                         class="w-full px-3 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl focus:outline-none focus:border-[#006A4E] focus:bg-white transition">
                                         <option value="">-- Pilih Nama PIC --</option>
                                         @foreach ($pics as $pic)
-                                            <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'create' ? old('id_number') : '') == $pic->id_number ? 'selected' : '' }}>
+                                            <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'create' ? old('id_number_pic') : '') == $pic->id_number ? 'selected' : '' }}>
                                                 {{ $pic->name ?? $pic->nama_pic }} ({{ $pic->id_number }})
                                             </option>
                                         @endforeach
@@ -683,11 +683,11 @@
                                     <label class="block text-xs font-semibold text-gray-700 mb-1.5">
                                         Nama PIC
                                     </label>
-                                    <select id="editPicAlat" name="id_number"
+                                    <select id="editPicAlat" name="id_number_pic"
                                         class="w-full px-3 py-2 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl focus:outline-none focus:border-[#006A4E] focus:bg-white transition">
                                         <option value="">-- Pilih Nama PIC --</option>
                                         @foreach ($pics as $pic)
-                                            <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'edit' ? old('id_number') : '') == $pic->id_number ? 'selected' : '' }}>
+                                            <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'edit' ? old('id_number_pic') : '') == $pic->id_number ? 'selected' : '' }}>
                                                 {{ $pic->name ?? $pic->nama_pic }} ({{ $pic->id_number }})
                                             </option>
                                         @endforeach
@@ -809,7 +809,7 @@
             document.getElementById('editJumlahUnitAlat').value = data.jumlah_unit ?? 1;
             document.getElementById('editStatusAlat').value = data.status_alat ?? 'tersedia';
             document.getElementById('editLokasiAlat').value = data.lokasi_penyimpanan ?? '';
-            document.getElementById('editPicAlat').value = data.id_number ?? '';
+            document.getElementById('editPicAlat').value = data.id_number_pic ?? '';
 
             // Reset input file & tampilkan foto lama jika ada
             document.getElementById('editInputFotoAlat').value = '';

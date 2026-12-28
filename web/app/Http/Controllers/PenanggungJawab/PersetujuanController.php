@@ -88,7 +88,7 @@ class PersetujuanController extends Controller
             $q = DB::table('peminjaman')
                 ->leftJoin('users as peminjam', 'peminjaman.id_peminjam', '=', "peminjam.{$userPk}")
                 ->leftJoin('alats', 'peminjaman.id_alat', '=', 'alats.id_alat')
-                ->leftJoin('users as pic_alat', 'alats.id_number', '=', "pic_alat.{$userPk}")
+                ->leftJoin('users as pic_alat', 'alats.id_number_pic', '=', "pic_alat.{$userPk}")
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
                 ->leftJoin('users as pic_ruang', 'ruangans.id_number_pic', '=', "pic_ruang.{$userPk}");
 
@@ -149,7 +149,7 @@ class PersetujuanController extends Controller
                 'pk' => 'id_alat',
                 'name' => 'name_alat',
                 'code' => 'kode_alat',
-                'pic_fk' => 'id_number',
+                'pic_fk' => 'id_number_pic',
             ],
             'mobile_room_requests' => [
                 'kat' => 'RUANGAN',
@@ -171,7 +171,7 @@ class PersetujuanController extends Controller
             $cols = Schema::getColumnListing($tbl);
             $userFk = $this->findColumn($cols, ['requester_id_number', 'id_peminjam', 'id_number_peminjam', 'id_number', 'id_user', 'user_id']);
             $assetFk = $this->findColumn($cols, ['equipment_id', 'room_id', $cfg['fk'], 'alat_id', 'ruangan_id']);
-            $picFk = $this->findColumn($cols, ['responsible_id_number', 'pic_id', 'id_number']);
+            $picFk = $this->findColumn($cols, ['responsible_id_number', 'pic_id', 'id_number_pic']);
 
             $q = DB::table($tbl);
             if ($userFk && !empty($userCols)) {
