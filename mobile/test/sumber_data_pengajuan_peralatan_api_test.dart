@@ -247,9 +247,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.ensureVisible(
-        find.widgetWithText(ElevatedButton, 'Konfirmasi'),
+        find.widgetWithText(ElevatedButton, 'Konfirmasi Pengajuan'),
       );
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Konfirmasi'));
+      await tester.tap(
+        find.widgetWithText(ElevatedButton, 'Konfirmasi Pengajuan'),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pump();

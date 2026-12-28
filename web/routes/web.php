@@ -4,6 +4,8 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KepalaController;
 use App\Http\Controllers\ProfileController;
@@ -47,6 +49,49 @@ Route::get('/delete-account', function () {
 
 Route::post('/login', [AuthController::class, 'loginStore'])->name('login.store');
 
+Route::get('/reset-password/{token}', function (string $token) {
+    return view('auth.reset-password', [
+        'token' => $token,
+        'email' => request()->query('email'),
+    ]);
+})->name('password.reset');
+
+Route::post('/reset-password', function (\Illuminate\Http\Request $request) {
+    $request->validate([
+        'token' => ['required', 'string'],
+        'email' => ['required', 'email'],
+        'password' => [
+            'required',
+            'string',
+            'min:8',
+            'confirmed',
+            'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+        ],
+    ]);
+
+    $status = Password::reset(
+        $request->only('email', 'password', 'password_confirmation', 'token'),
+        function ($user, string $password): void {
+            $user->forceFill([
+                'password' => Hash::make($password),
+            ])->save();
+        },
+    );
+
+    if ($status !== Password::PASSWORD_RESET) {
+        return back()->withErrors([
+            'email' => 'Tautan reset tidak valid atau sudah kedaluwarsa.',
+        ]);
+    }
+
+    $mobileLoginLink = rtrim(
+        (string) env('MOBILE_LOGIN_DEEP_LINK', 'mysbum://login'),
+        '/',
+    ).'?reset=success';
+
+    return redirect()->away($mobileLoginLink);
+})->name('password.update');
+
 // Route Terproteksi (Wajib Login)
 Route::middleware(['auth'])->group(function () {
 
@@ -82,7 +127,7 @@ Route::middleware(['auth'])->group(function () {
             $rows = DB::table('peminjaman')
                 ->leftJoin('users as peminjam', 'peminjaman.id_peminjam', '=', "peminjam.{$userPk}")
                 ->leftJoin('alats', 'peminjaman.id_alat', '=', 'alats.id_alat')
-                ->leftJoin('users as pic_alat', 'alats.id_number_pic', '=', "pic_alat.{$userPk}")
+                ->leftJoin('users as pic_alat', 'alats.id_number', '=', "pic_alat.{$userPk}")
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
                 ->leftJoin('users as pic_ruang', 'ruangans.id_number', '=', "pic_ruang.{$userPk}")
                 ->select(

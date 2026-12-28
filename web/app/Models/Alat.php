@@ -20,12 +20,12 @@ class Alat extends Model
         'jumlah_unit',
         'lokasi_penyimpanan',
         'status_alat',
-        'id_number_pic',
+        'id_number',
         'path_foto',
     ];
 
     public function pic()
     {
-        return $this->belongsTo(User::class, 'id_number_pic', 'id_number');
+        return $this->belongsTo(User::class, 'id_number', 'id_number');
     }
 }

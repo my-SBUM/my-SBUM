@@ -45,6 +45,65 @@ class _ProfilSayaScreenState extends State<ProfilSayaScreen> {
     _profileFuture = _repository.getCurrentProfile();
   }
 
+  void _tampilkanNotifMobile(
+    BuildContext context, {
+    required String pesan,
+    bool isError = false,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 3),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isError ? const Color(0xFFB91C1C) : const Color(0xFF0A6332),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isError ? Icons.error_outline_rounded : Icons.check_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pesan,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _editProfile(UserProfile profile) async {
     final result = await Navigator.pushNamed<dynamic>(
       context,
@@ -80,13 +139,13 @@ class _ProfilSayaScreenState extends State<ProfilSayaScreen> {
         _avatarCacheKey = DateTime.now().millisecondsSinceEpoch;
         _profileFuture = Future.value(updatedProfile);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Foto profil berhasil diperbarui.')),
-      );
+      _tampilkanNotifMobile(context, pesan: 'Foto profil berhasil diperbarui.');
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memperbarui foto profil: $error')),
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Gagal memperbarui foto profil: $error',
+        isError: true,
       );
     } finally {
       if (mounted) {

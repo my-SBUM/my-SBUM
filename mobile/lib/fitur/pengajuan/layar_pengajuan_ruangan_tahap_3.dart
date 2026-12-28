@@ -316,11 +316,7 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
       final args = _args;
       final roomId = ruangan?.idRuangan;
       final responsibleIdNumber = args['penanggungJawabId'];
-      final jenisKegiatan = args['jenisKegiatan'];
-      if (roomId == null ||
-          responsibleIdNumber is! String ||
-          jenisKegiatan is! String ||
-          !const {'akademik', 'non-akademik'}.contains(jenisKegiatan)) {
+      if (roomId == null || responsibleIdNumber is! String) {
         throw const RoomRequestException(
           'Data pengajuan tidak lengkap. Silakan kembali dan periksa formulir.',
         );
@@ -330,7 +326,6 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
         roomId: roomId,
         responsibleIdNumber: responsibleIdNumber,
         activity: _bacaString(['kegiatan']),
-        jenisKegiatan: jenisKegiatan,
         date: _bacaString(['tanggalApi']),
         startTime: _bacaString(['jamMulai']),
         endTime: _bacaString(['jamSelesai']),
@@ -422,7 +417,6 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
 
     // Data Kegiatan, PJ, dan Jadwal dari Tahap 1 & Tahap 2
     final namaKegiatan = _bacaString(['kegiatan', 'namaKegiatan']);
-    final jenisKegiatan = _bacaString(['jenisKegiatan']);
     final namaPj = _bacaString(['penanggungJawab', 'namaPj', 'pj']);
     final keterangan = _bacaString(['keterangan'], fallback: '');
     final tanggal = _bacaString(['tanggal', 'tanggalPeminjaman']);
@@ -439,9 +433,9 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
             top: false,
             child: Column(
               children: [
-                AppPageHeader(
-                  title: alat != null ? 'Detail Alat' : 'Detail Ruangan',
-                ),
+                alat != null
+                    ? const HeaderDetailPeralatan()
+                    : const HeaderDetailRuangan(),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -502,7 +496,7 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   const Text(
-                                    'Isi form',
+                                    'Isi Form',
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: Color(0xFF1E293B),
@@ -677,7 +671,7 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
 
                         // Konfirmasi Pengajuan section
                         const Text(
-                          'Konfirmasi Pengajuan',
+                          'Detail Pengajuan :',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -689,25 +683,15 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
 
                         if (namaKegiatan != '-') ...[
                           _RingkasanCard(
-                            label: 'Kegiatan',
+                            label: 'Nama Kegiatan',
                             value: namaKegiatan,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-
-                        if (jenisKegiatan != '-') ...[
-                          _RingkasanCard(
-                            label: 'Jenis Kegiatan',
-                            value: jenisKegiatan == 'akademik'
-                                ? 'Akademik'
-                                : 'Non-akademik',
                           ),
                           const SizedBox(height: 12),
                         ],
 
                         if (namaPj != '-') ...[
                           _RingkasanCard(
-                            label: 'Penanggung Jawab',
+                            label: 'Nama Penanggung Jawab',
                             value: namaPj,
                           ),
                           const SizedBox(height: 12),
@@ -722,7 +706,10 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
                         ],
 
                         // Info card: Durasi
-                        _RingkasanCard(label: 'Durasi', value: durasiText),
+                        _RingkasanCard(
+                          label: 'Durasi Peminjaman',
+                          value: durasiText,
+                        ),
 
                         const SizedBox(height: 32),
 
@@ -793,7 +780,7 @@ class _KonfirmasiPengajuanScreenState extends State<KonfirmasiPengajuanScreen> {
                                           ),
                                         )
                                       : const Text(
-                                          'Konfirmasi',
+                                          'Konfirmasi Pengajuan',
                                           style: TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.w800,

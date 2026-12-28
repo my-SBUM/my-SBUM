@@ -85,7 +85,7 @@ class KelolaPeralatanController extends Controller
             'jumlah_unit' => 'required|integer|min:1',
             'lokasi_penyimpanan' => 'required|string|max:255',
             'status_alat' => 'required|in:tersedia,tidak_tersedia,maintenance',
-            'id_number_pic' => 'nullable|exists:users,id_number',
+            'id_number' => 'nullable|exists:users,id_number',
             'deskripsi_alat' => 'nullable|string',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
@@ -107,7 +107,7 @@ class KelolaPeralatanController extends Controller
             'jumlah_unit' => $validated['jumlah_unit'],
             'lokasi_penyimpanan' => $validated['lokasi_penyimpanan'],
             'status_alat' => $validated['status_alat'],
-            'id_number_pic' => $validated['id_number_pic'] ?? null,
+            'id_number' => $validated['id_number'] ?? null,
             'path_foto' => $pathFoto,
         ]);
 
@@ -126,7 +126,7 @@ class KelolaPeralatanController extends Controller
             'jumlah_unit' => 'required|integer|min:1',
             'lokasi_penyimpanan' => 'required|string|max:255',
             'status_alat' => 'required|in:tersedia,tidak_tersedia,maintenance',
-            'id_number_pic' => 'nullable|exists:users,id_number',
+            'id_number' => 'nullable|exists:users,id_number',
             'deskripsi_alat' => 'nullable|string',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
@@ -145,7 +145,7 @@ class KelolaPeralatanController extends Controller
             'jumlah_unit' => $validated['jumlah_unit'],
             'lokasi_penyimpanan' => $validated['lokasi_penyimpanan'],
             'status_alat' => $validated['status_alat'],
-            'id_number_pic' => $validated['id_number_pic'] ?? null,
+            'id_number' => $validated['id_number'] ?? null,
             'path_foto' => $pathFoto,
         ]);
 

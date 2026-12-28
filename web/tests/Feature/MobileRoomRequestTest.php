@@ -6,6 +6,9 @@ use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Tests\TestCase;
 
 class MobileRoomRequestTest extends TestCase
@@ -35,7 +38,7 @@ class MobileRoomRequestTest extends TestCase
             $table->binary('path_foto')->nullable();
             $table->unsignedBigInteger('id_gedung')->nullable();
             $table->unsignedInteger('nomor_lantai')->nullable();
-            $table->unsignedBigInteger('id_number_pic')->nullable();
+            $table->unsignedBigInteger('id_number')->nullable();
         });
         Schema::create('fasilitas', function (Blueprint $table): void {
             $table->id('id_fasilitas');
@@ -145,6 +148,11 @@ class MobileRoomRequestTest extends TestCase
             'name_ruangan' => 'Ruang Seminar',
             'kode_ruangan' => 'A-201',
         ]);
+        Schema::create('password_reset_tokens', function (Blueprint $table): void {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
 
         $migration = require database_path(
             'migrations/2026_12_06_000000_create_mobile_room_requests_table.php',
@@ -160,6 +168,52 @@ class MobileRoomRequestTest extends TestCase
         $linkMigration->up();
     }
 
+    public function test_forgot_password_sends_reset_notification_to_registered_email(): void
+    {
+        Notification::fake();
+        config(['mail.default' => 'smtp']);
+
+        $this->postJson('/api/forgot-password', [
+            'email' => 'peminjam@example.test',
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath(
+                'message',
+                'Instruksi reset kata sandi telah dikirim ke email Anda.',
+            );
+
+        Notification::assertSentTo(
+            User::query()->findOrFail(10001),
+            ResetPassword::class,
+        );
+        $this->assertDatabaseHas('password_reset_tokens', [
+            'email' => 'peminjam@example.test',
+        ]);
+    }
+
+    public function test_forgot_password_rejects_unknown_email(): void
+    {
+        $this->postJson('/api/forgot-password', [
+            'email' => 'tidak-terdaftar@example.test',
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
+    public function test_successful_password_reset_redirects_to_mobile_login_deep_link(): void
+    {
+        $user = User::query()->findOrFail(10001);
+        $token = Password::createToken($user);
+
+        $this->post('/reset-password', [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ], ['Accept' => 'text/html'])
+            ->assertRedirect('mysbum://login?reset=success');
+    }
+
     public function test_responsible_people_endpoint_returns_only_active_lecturers(): void
     {
         $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
@@ -168,6 +222,72 @@ class MobileRoomRequestTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id_number', '20001')
             ->assertJsonPath('data.0.name', 'Dosen Aktif');
+    }
+
+    public function test_room_request_rejects_an_overlapping_schedule(): void
+    {
+        $date = now()->addDay()->toDateString();
+        DB::table('peminjaman')->insert([
+            'name_kegiatan' => 'Kegiatan Lama',
+            'jenis_kegiatan' => 'akademik',
+            'hari_tanggal' => $date,
+            'tanggal_mulai' => $date,
+            'tanggal_selesai' => $date,
+            'jam_mulai' => '09:00:00',
+            'jam_selesai' => '11:00:00',
+            'status_persetujuan' => 'menunggu',
+            'id_peminjam' => 10002,
+            'id_ruangan' => 8,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
+            ->postJson('/api/room-requests', [
+                'room_id' => 8,
+                'responsible_id_number' => 20001,
+                'activity' => 'Seminar',
+                'date' => $date,
+                'start_time' => '10:30',
+                'end_time' => '12:00',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('schedule');
+
+        $this->assertDatabaseCount('peminjaman', 1);
+        $this->assertDatabaseCount('mobile_room_requests', 0);
+    }
+
+    public function test_room_request_allows_an_adjacent_schedule(): void
+    {
+        $date = now()->addDay()->toDateString();
+        DB::table('peminjaman')->insert([
+            'name_kegiatan' => 'Kegiatan Lama',
+            'jenis_kegiatan' => 'akademik',
+            'hari_tanggal' => $date,
+            'tanggal_mulai' => $date,
+            'tanggal_selesai' => $date,
+            'jam_mulai' => '09:00:00',
+            'jam_selesai' => '11:00:00',
+            'status_persetujuan' => 'disetujui',
+            'id_peminjam' => 10002,
+            'id_ruangan' => 8,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail(10001), 'sanctum')
+            ->postJson('/api/room-requests', [
+                'room_id' => 8,
+                'responsible_id_number' => 20001,
+                'activity' => 'Seminar',
+                'date' => $date,
+                'start_time' => '11:00',
+                'end_time' => '12:00',
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseCount('peminjaman', 2);
     }
 
     public function test_authenticated_borrower_can_save_a_room_request_without_pdf(): void

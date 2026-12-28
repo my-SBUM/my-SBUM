@@ -360,7 +360,6 @@ void main() {
         expect(request.headers['content-type'], 'application/json');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['room_id'], 8);
-        expect(body['jenis_kegiatan'], 'akademik');
         expect(body, isNot(contains('attachment')));
         return http.Response(
           '{"message":"Pengajuan ruangan berhasil disimpan.","data":{"id":1,"status":"menunggu"}}',
@@ -373,7 +372,6 @@ void main() {
           roomId: 8,
           responsibleIdNumber: '20001',
           activity: 'Seminar',
-          jenisKegiatan: 'akademik',
           date: '2026-12-07',
           startTime: '09:00',
           endTime: '11:00',
@@ -451,7 +449,6 @@ void main() {
         kodeRuangan: 'A-201',
       ),
       'kegiatan': 'Seminar',
-      'jenisKegiatan': 'akademik',
       'penanggungJawab': 'Dosen Aktif',
       'penanggungJawabId': '20001',
       'tanggal': '07/12/2026',
@@ -503,9 +500,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(
-        find.widgetWithText(ElevatedButton, 'Konfirmasi'),
+        find.widgetWithText(ElevatedButton, 'Konfirmasi Pengajuan'),
       );
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Konfirmasi'));
+      await tester.tap(
+        find.widgetWithText(ElevatedButton, 'Konfirmasi Pengajuan'),
+      );
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(Checkbox));
       await tester.tap(find.byType(Checkbox));

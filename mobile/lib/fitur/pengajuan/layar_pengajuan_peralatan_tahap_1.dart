@@ -286,7 +286,7 @@ class _DetailPeralatanCekJadwalScreenState
             top: false,
             child: Column(
               children: [
-                const AppPageHeader(title: 'Detail Peralatan'),
+                const HeaderDetailPeralatan(),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -304,7 +304,7 @@ class _DetailPeralatanCekJadwalScreenState
                             ),
                             _stepItem(
                               number: '2',
-                              label: 'Isi form',
+                              label: 'Isi Form',
                               active: false,
                             ),
                             _stepItem(
@@ -521,16 +521,6 @@ class _DetailPeralatanCekJadwalScreenState
                         const SizedBox(height: 20),
 
                         // Keterangan status (berubah sesuai kelengkapan input)
-                        const Text(
-                          'Keterangan',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: _ink,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 250),
                           width: double.infinity,
@@ -618,7 +608,7 @@ class _DetailPeralatanCekJadwalScreenState
                               size: 24,
                             ),
                             label: const Text(
-                              'Lanjut isi form',
+                              'Lanjut isi Form',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,

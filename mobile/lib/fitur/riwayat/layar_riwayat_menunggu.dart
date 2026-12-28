@@ -533,7 +533,18 @@ class MenungguScreen extends StatelessWidget {
                             waktu: record == null
                                 ? detail.session
                                 : requestDate,
-                            pic: requestPic ?? detail.borrower,
+                            pic: record == null
+                                ? detail.borrower
+                                : (record!.isRoom
+                                      ? namaPicRuangan
+                                      : (record!.equipmentPicName ??
+                                            'Belum tersedia')),
+                            picPhone: record == null
+                                ? null
+                                : (record!.isRoom
+                                      ? noHpPicRuangan
+                                      : (record!.equipmentPicPhone ??
+                                            'Belum tersedia')),
                             isRoomRequest: record?.isRoom,
                           );
                           if (canceled && context.mounted && record != null) {

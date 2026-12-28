@@ -20,9 +20,17 @@ class Ruangan extends Model
         'status_ruangan',
         'path_foto',
         'id_gedung',
-        'id_number_pic',
+        'id_number',
         'nomor_lantai',
     ];
+
+    /**
+     * Relasi ke tabel gedung (1 Gedung punya banyak Ruangan)
+     */
+    public function gedung()
+    {
+        return $this->belongsTo(Gedung::class, 'id_gedung', 'id_gedung');
+    }
 
     /**
      * Relasi ke tabel fasilitas (1 Ruangan punya banyak Fasilitas)
@@ -46,13 +54,19 @@ class Ruangan extends Model
     public function getLokasiTeksAttribute()
     {
         $meta = $this->parseMeta();
-        return $meta['lokasi'] ?? ('Gedung #' . $this->id_gedung . ' Lt. ' . $this->nomor_lantai);
+        if (!empty($meta['lokasi'])) {
+            return $meta['lokasi'];
+        }
+
+        $namaGedung = $this->gedung?->name_gedung ?? ('Gedung #' . $this->id_gedung);
+
+        return $namaGedung . ' Lt. ' . $this->nomor_lantai;
     }
 
     public function getPicNameAttribute()
     {
         $meta = $this->parseMeta();
-        return $meta['pic_name'] ?? ('PIC #' . $this->id_number_pic);
+        return $meta['pic_name'] ?? ('PIC #' . $this->id_number);
     }
 
     /**

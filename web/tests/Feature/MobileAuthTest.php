@@ -25,6 +25,9 @@ class MobileAuthTest extends TestCase
             $table->string('role');
             $table->string('password');
             $table->string('profile_picture')->nullable();
+            $table->unsignedTinyInteger('password_change_count')->default(0);
+            $table->string('previous_password_1')->nullable();
+            $table->string('previous_password_2')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
@@ -130,12 +133,19 @@ class MobileAuthTest extends TestCase
 
         $this->withToken($token)->postJson('/api/profile/password', [
             'current_password' => 'sandi-uji',
-            'password' => 'SandiBaru123',
-            'password_confirmation' => 'SandiBaru123',
+            'password' => 'SandiBaru123!',
+            'password_confirmation' => 'SandiBaru123!',
         ])->assertOk();
 
+        $this->withToken($token)->postJson('/api/profile/password', [
+            'current_password' => 'SandiBaru123!',
+            'password' => 'SandiBaru123!',
+            'password_confirmation' => 'SandiBaru123!',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
         $this->assertTrue(Hash::check(
-            'SandiBaru123',
+            'SandiBaru123!',
             DB::table('users')->where('id_number', 12345)->value('password'),
         ));
     }
@@ -160,14 +170,52 @@ class MobileAuthTest extends TestCase
 
         $this->withToken($token)->postJson('/api/profile/password', [
             'current_password' => 'salah',
-            'password' => 'SandiBaru123',
-            'password_confirmation' => 'SandiBaru123',
+            'password' => 'SandiBaru123!',
+            'password_confirmation' => 'SandiBaru123!',
         ])->assertUnprocessable()->assertJsonValidationErrors('current_password');
 
         $this->assertTrue(Hash::check(
             'sandi-uji',
             DB::table('users')->where('id_number', 12345)->value('password'),
         ));
+    }
+
+    public function test_mobile_password_change_is_limited_to_two_and_rejects_previous_passwords(): void
+    {
+        $token = $this->postJson('/api/login', [
+            'identifier' => '12345',
+            'password' => 'sandi-uji',
+        ])->assertOk()->json('token');
+
+        $this->withToken($token)->postJson('/api/profile/password', [
+            'current_password' => 'sandi-uji',
+            'password' => 'SandiBaru123!',
+            'password_confirmation' => 'SandiBaru123!',
+        ])->assertOk();
+
+        $this->withToken($token)->postJson('/api/profile/password', [
+            'current_password' => 'SandiBaru123!',
+            'password' => 'SandiKetiga123!',
+            'password_confirmation' => 'SandiKetiga123!',
+        ])->assertOk();
+
+        $this->withToken($token)->postJson('/api/profile/password', [
+            'current_password' => 'SandiKetiga123!',
+            'password' => 'SandiKeempat123!',
+            'password_confirmation' => 'SandiKeempat123!',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
+        $this->withToken($token)->postJson('/api/profile/password', [
+            'current_password' => 'SandiKetiga123!',
+            'password' => 'SandiUji123!',
+            'password_confirmation' => 'SandiUji123!',
+        ])->assertUnprocessable();
+
+        $this->assertSame(
+            2,
+            (int) DB::table('users')->where('id_number', 12345)->value('password_change_count'),
+        );
     }
 
     public function test_mobile_profile_picture_is_saved_and_replaced(): void

@@ -9,9 +9,36 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 
 class MobileAuthController extends Controller
 {
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:100', 'exists:users,email'],
+        ]);
+
+        if (in_array(config('mail.default'), ['log', 'array'], true)) {
+            throw ValidationException::withMessages([
+                'email' => 'Server email belum dikonfigurasi. Pengaturan SMTP/MAIL_MAILER perlu diaktifkan.',
+            ]);
+        }
+
+        $status = Password::sendResetLink(['email' => $data['email']]);
+
+        if ($status !== Password::RESET_LINK_SENT) {
+            throw ValidationException::withMessages([
+                'email' => 'Email reset kata sandi gagal dikirim. Silakan coba kembali.',
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Instruksi reset kata sandi telah dikirim ke email Anda.',
+        ]);
+    }
+
     public function register(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -120,19 +147,73 @@ class MobileAuthController extends Controller
         abort_unless($request->user()->is_active, 401);
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'max:1024', 'confirmed', 'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'max:1024',
+                'confirmed',
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/\d/',
+                'regex:/[!@#$%^&*]/',
+            ],
         ]);
 
-        $user = $request->user();
-        if (! Hash::check($data['current_password'], $user->password)) {
+        $user = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $data) {
+            $user = User::where('id_number', $request->user()->id_number)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (($user->password_change_count ?? 0) >= 2) {
+                return false;
+            }
+
+            if (! Hash::check($data['current_password'], $user->password)) {
+                return null;
+            }
+
+            if (
+                Hash::check($data['password'], $user->password) ||
+                (! empty($user->previous_password_1) && Hash::check($data['password'], $user->previous_password_1)) ||
+                (! empty($user->previous_password_2) && Hash::check($data['password'], $user->previous_password_2))
+            ) {
+                return 'duplicate';
+            }
+
+            $user->previous_password_2 = $user->previous_password_1;
+            $user->previous_password_1 = $user->password;
+            $user->password = Hash::make($data['password']);
+            $user->password_change_count = ($user->password_change_count ?? 0) + 1;
+            $user->save();
+
+            return $user;
+        });
+
+        if ($user === false) {
+            return response()->json([
+                'message' => 'Batas penggantian kata sandi maksimal 2 kali telah tercapai.',
+                'errors' => [
+                    'password' => ['Batas penggantian kata sandi maksimal 2 kali telah tercapai.'],
+                ],
+            ], 422);
+        }
+
+        if ($user === null) {
             return response()->json([
                 'message' => 'Kata sandi saat ini tidak sesuai.',
                 'errors' => ['current_password' => ['Kata sandi saat ini tidak sesuai.']],
             ], 422);
         }
 
-        $user->password = Hash::make($data['password']);
-        $user->save();
+        if ($user === 'duplicate') {
+            return response()->json([
+                'message' => 'Kata sandi baru tidak boleh sama dengan 2 kata sandi sebelumnya.',
+                'errors' => [
+                    'password' => ['Kata sandi baru tidak boleh sama dengan 2 kata sandi sebelumnya.'],
+                ],
+            ], 422);
+        }
 
         return response()->json(['message' => 'Kata sandi berhasil diubah.']);
     }
@@ -162,6 +243,8 @@ class MobileAuthController extends Controller
             'email' => $user->email,
             'phone_number' => $user->phone_number,
             'profile_picture' => $pictureUrl,
+            'password_change_count' => (int) ($user->password_change_count ?? 0),
+            'password_change_remaining' => max(0, 2 - (int) ($user->password_change_count ?? 0)),
         ];
     }
 

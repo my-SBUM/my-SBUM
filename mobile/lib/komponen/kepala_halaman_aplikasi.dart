@@ -118,3 +118,207 @@ class AppPageHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 }
+
+/// Header khusus untuk 4 halaman Detail & Pengajuan Peralatan.
+/// Saat tombol back ditekan, tampilkan dialog peringatan terlebih dahulu
+/// sebelum kembali ke tab Daftar Peralatan (index 2).
+class HeaderDetailPeralatan extends StatelessWidget {
+  const HeaderDetailPeralatan({super.key});
+
+  Future<void> _konfirmasiKembali(BuildContext context) async {
+    final bool? yakinKembali = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Row(
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                color: Color(0xFFB45309),
+                size: 26,
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Kembali ke Daftar Peralatan?',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F2D44),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: const Text(
+            'Data pengajuan yang sudah diisi akan hilang jika Anda kembali sekarang. Yakin ingin keluar?',
+            style: TextStyle(
+              fontSize: 14,
+              color: Color(0xFF475569),
+              height: 1.45,
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFC62828),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Ya, Kembali',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (yakinKembali == true && context.mounted) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.home,
+        (route) => false,
+        arguments: 2,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPageHeader(
+      title: 'Detail Peralatan',
+      onBack: () => _konfirmasiKembali(context),
+    );
+  }
+}
+
+/// Header khusus untuk halaman Detail & Pengajuan Ruangan.
+/// Saat tombol back ditekan, tampilkan dialog peringatan terlebih dahulu
+/// sebelum kembali ke tab Daftar Ruangan (index 1).
+class HeaderDetailRuangan extends StatelessWidget {
+  const HeaderDetailRuangan({super.key});
+
+  Future<void> _konfirmasiKembali(BuildContext context) async {
+    final bool? yakinKembali = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Row(
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                color: Color(0xFFB45309),
+                size: 26,
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Kembali ke Daftar Ruangan?',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F2D44),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: const Text(
+            'Data pengajuan yang sudah diisi akan hilang jika Anda kembali sekarang. Yakin ingin keluar?',
+            style: TextStyle(
+              fontSize: 14,
+              color: Color(0xFF475569),
+              height: 1.45,
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFC62828),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Ya, Kembali',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (yakinKembali == true && context.mounted) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.home,
+        (route) => false,
+        arguments: 1, // Sesuaikan jika index tab Daftar Ruangan berbeda
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPageHeader(
+      title: 'Detail Ruangan',
+      onBack: () => _konfirmasiKembali(context),
+    );
+  }
+}

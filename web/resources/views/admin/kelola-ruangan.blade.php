@@ -193,7 +193,7 @@
                                 ?? $ruangan->lantai
                                 ?? '',
                             'kapasitas' => $ruangan->kapasitas,
-                            'id_number' => (string) ($ruangan->id_number ?? ($ruangan->id_number_pic ?? '')),
+                            'id_number' => (string) ($ruangan->id_number ?? ($ruangan->id_number ?? '')),
                             'status_ruangan' => $ruangan->status_ruangan,
                             'fasilitas' => $daftarFasilitas,
                             'deskripsi_ruangan' => $ruangan->deskripsi_teks ?? ($ruangan->deskripsi_ruangan ?? ''),

@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/logo_aplikasi.dart';
-import 'package:my_sbum/data/layanan/layanan_aplikasi_simulasi.dart';
+import 'package:my_sbum/data/layanan/layanan_autentikasi.dart';
 
 /// Keterangan kelas: ForgotPasswordScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class ForgotPasswordScreen extends StatefulWidget {
@@ -23,6 +23,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   static const Color borderSideColor = Color(0xFFE2E8F0);
 
   final _emailController = TextEditingController();
+  final _authService = const AuthService();
   bool _loading = false;
 
   @override
@@ -31,28 +32,91 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
+  void _tampilkanNotifMobile(
+    BuildContext context, {
+    required String pesan,
+    bool isError = false,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 3),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isError ? const Color(0xFFB91C1C) : const Color(0xFF0A6332),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isError ? Icons.error_outline_rounded : Icons.check_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pesan,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     final email = _emailController.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan email yang valid.')),
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Masukkan email yang valid.',
+        isError: true,
       );
       return;
     }
     setState(() => _loading = true);
     try {
-      await const MockAppService().requestPasswordReset(email);
+      await _authService.requestPasswordReset(email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Instruksi reset password telah dikirim.'),
-        ),
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Instruksi reset password telah dikirim.',
       );
       Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Permintaan gagal: $error')));
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Permintaan gagal: $error',
+        isError: true,
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }

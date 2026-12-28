@@ -2,6 +2,7 @@
 // Pemula dapat mengikuti alur dari build() ke callback interaksi, lalu melihat perubahan state atau perpindahan rute.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/inti/rute/rute_aplikasi.dart';
 import 'package:my_sbum/data/layanan/layanan_autentikasi.dart';
@@ -28,8 +29,74 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
+  // State indikator syarat kata sandi
+  bool _hasMinLength = false;
+  bool _hasUppercase = false;
+  bool _hasLowercase = false;
+  bool _hasNumber = false;
+  bool _hasSpecialChar = false;
+
+  int get _passwordScore {
+    int score = 0;
+    if (_hasMinLength) score++;
+    if (_hasUppercase) score++;
+    if (_hasLowercase) score++;
+    if (_hasNumber) score++;
+    if (_hasSpecialChar) score++;
+    return score;
+  }
+
+  String get _passwordStrengthLabel {
+    final score = _passwordScore;
+    if (score <= 2) return 'Tidak Aman';
+    if (score == 3) return 'Kurang Aman';
+    if (score == 4) return 'Aman';
+    return 'Sangat Aman';
+  }
+
+  Color get _passwordStrengthColor {
+    final score = _passwordScore;
+    if (score <= 2) return const Color(0xFFDC2626); // Merah
+    if (score == 3) return const Color(0xFFF59E0B); // Oranye
+    if (score == 4) return const Color(0xFF65A30D); // Hijau muda / lime
+    return const Color(0xFF00B159); // Hijau
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordController.addListener(_checkPasswordStrength);
+  }
+
+  void _checkPasswordStrength() {
+    final text = _passwordController.text;
+    final minLength = text.length >= 8;
+    final uppercase = RegExp(r'[A-Z]').hasMatch(text);
+    final lowercase = RegExp(r'[a-z]').hasMatch(text);
+    final number = RegExp(r'[0-9]').hasMatch(text);
+    final specialChar = RegExp(r'[!@#\$%\^&\*]').hasMatch(text);
+
+    if (minLength != _hasMinLength ||
+        uppercase != _hasUppercase ||
+        lowercase != _hasLowercase ||
+        number != _hasNumber ||
+        specialChar != _hasSpecialChar) {
+      setState(() {
+        _hasMinLength = minLength;
+        _hasUppercase = uppercase;
+        _hasLowercase = lowercase;
+        _hasNumber = number;
+        _hasSpecialChar = specialChar;
+      });
+    } else if (text.isEmpty || text.length == 1) {
+      // Trigger rebuild saat password baru diketik atau dihapus habis
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
+    _passwordController.removeListener(_checkPasswordStrength);
     _nameController.dispose();
     _identifierController.dispose();
     _emailController.dispose();
@@ -37,6 +104,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
+  }
+
+  void _tampilkanNotifMobile(
+    BuildContext context, {
+    required String pesan,
+    bool isError = false,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 3),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isError ? const Color(0xFFB91C1C) : const Color(0xFF0A6332),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isError ? Icons.error_outline_rounded : Icons.check_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pesan,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _register() async {
@@ -52,8 +178,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         passwordConfirmation: _confirmController.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pendaftaran berhasil. Silakan masuk.')),
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Pendaftaran berhasil. Silakan masuk.',
       );
       Navigator.pushNamedAndRemoveUntil(
         context,
@@ -62,8 +189,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Pendaftaran gagal: $error')));
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Pendaftaran gagal: $error',
+        isError: true,
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -121,6 +251,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _identifierController,
                 hintText: 'Nomor Induk Mahasiswa',
                 prefixIcon: Icons.badge_outlined,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (value) {
+                  if (value == null ||
+                      !RegExp(r'^[0-9]+$').hasMatch(value.trim())) {
+                    return 'NIM/NIP harus berupa angka';
+                  }
+                  return null;
+                },
               ),
 
               _buildFieldGroup(
@@ -129,6 +268,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 hintText: '081234567890',
                 prefixIcon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 validator: (value) {
                   if (value == null ||
                       !RegExp(r'^[0-9]{8,15}$').hasMatch(value.trim())) {
@@ -160,7 +300,97 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 hintText: 'Minimal 8 karakter',
                 prefixIcon: Icons.lock_outline,
                 obscureText: _obscurePassword,
-                helperText: 'Gunakan kombinasi huruf dan angka',
+                customHelper: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Bar & Status Kekuatan Kata Sandi
+                      if (_passwordController.text.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  value: _passwordScore / 5,
+                                  minHeight: 6,
+                                  backgroundColor: const Color(0xFFE2E8F0),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    _passwordStrengthColor,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              _passwordStrengthLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _passwordStrengthColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      const Text(
+                        'Kata sandi harus terdiri dari:',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildPasswordRule(
+                                  text: 'Minimal 8 karakter',
+                                  isValid: _hasMinLength,
+                                ),
+                                const SizedBox(height: 8),
+                                _buildPasswordRule(
+                                  text: 'Menggunakan huruf kapital (A-Z)',
+                                  isValid: _hasUppercase,
+                                ),
+                                const SizedBox(height: 8),
+                                _buildPasswordRule(
+                                  text: 'Menggunakan huruf kecil (a-z)',
+                                  isValid: _hasLowercase,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildPasswordRule(
+                                  text: 'Menggunakan angka (0-9)',
+                                  isValid: _hasNumber,
+                                ),
+                                const SizedBox(height: 8),
+                                _buildPasswordRule(
+                                  text:
+                                      'Menggunakan karakter khusus (!@#\$%^&*)',
+                                  isValid: _hasSpecialChar,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
                 suffixIcon: IconButton(
                   onPressed: () =>
                       setState(() => _obscurePassword = !_obscurePassword),
@@ -174,8 +404,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 validator: (value) {
                   if (value == null ||
                       value.length < 8 ||
-                      !RegExp(r'^(?=.*[A-Za-z])(?=.*\d).+$').hasMatch(value)) {
-                    return 'Gunakan minimal 8 karakter berisi huruf dan angka';
+                      !RegExp(r'[A-Z]').hasMatch(value) ||
+                      !RegExp(r'[a-z]').hasMatch(value) ||
+                      !RegExp(r'[0-9]').hasMatch(value) ||
+                      !RegExp(r'[!@#\$%\^&\*]').hasMatch(value)) {
+                    return 'Kata sandi belum memenuhi semua syarat di bawah';
                   }
                   return null;
                 },
@@ -264,6 +497,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  Widget _buildPasswordRule({required String text, required bool isValid}) {
+    const activeColor = Color(0xFF00B159);
+    final iconColor = isValid ? activeColor : const Color(0xFFCBD5E1);
+    final textColor = isValid
+        ? const Color(0xFF334155)
+        : const Color(0xFF64748B);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(Icons.check_circle, size: 16, color: iconColor),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: textColor,
+              fontWeight: isValid ? FontWeight.w500 : FontWeight.w400,
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildFieldGroup({
     required String label,
     required TextEditingController controller,
@@ -271,8 +534,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required IconData prefixIcon,
     bool obscureText = false,
     TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
     Widget? suffixIcon,
     String? helperText,
+    Widget? customHelper,
     String? Function(String?)? validator,
   }) {
     return Padding(
@@ -293,6 +558,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: controller,
             obscureText: obscureText,
             keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
             validator:
                 validator ??
                 (value) => value == null || value.trim().isEmpty
@@ -331,13 +597,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(
-                  color: Colors.redAccent,
+                  color: Color(0xFF2E8B57),
                   width: 1.5,
                 ),
               ),
             ),
           ),
-          if (helperText != null) ...[
+          if (customHelper != null)
+            customHelper
+          else if (helperText != null) ...[
             const SizedBox(height: 4),
             Text(
               helperText,

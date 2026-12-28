@@ -8,6 +8,8 @@ class UserProfile {
     required this.phone,
     required this.email,
     required this.avatarUrl,
+    this.passwordChangeCount = 0,
+    this.passwordChangeRemaining = 2,
   });
 
   final String name;
@@ -15,6 +17,8 @@ class UserProfile {
   final String phone;
   final String email;
   final String avatarUrl;
+  final int passwordChangeCount;
+  final int passwordChangeRemaining;
 
   static const String _serverOrigin = 'http://127.0.0.1:8000';
 
@@ -73,6 +77,12 @@ class UserProfile {
       phone: phone,
       email: email,
       avatarUrl: _normalizeAvatar(avatar as String?),
+      passwordChangeCount: json['password_change_count'] is int
+          ? json['password_change_count'] as int
+          : 0,
+      passwordChangeRemaining: json['password_change_remaining'] is int
+          ? json['password_change_remaining'] as int
+          : 2,
     );
   }
 }

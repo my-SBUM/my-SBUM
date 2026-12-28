@@ -30,12 +30,15 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
   bool _isPasswordBaruFilled = false;
   bool _isKonfirmasiPasswordFilled = false;
   bool _isSaving = false;
+  int _passwordChangeRemaining = 2;
 
   // Warna
   static const Color primaryGreen = Color(0xFF0A6332);
   static const Color textDark = Color(0xFF1E293B);
   static const Color textGrey = Color(0xFF64748B);
   static const Color borderColor = Color(0xFFE2E8F0);
+  static const Color errorRed = Color(0xFFDC2626);
+  static const Color inactiveCheck = Color(0xFFCBD5E1);
 
   @override
   void initState() {
@@ -43,6 +46,7 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
     _passwordLamaController = TextEditingController();
     _passwordBaruController = TextEditingController();
     _konfirmasiPasswordController = TextEditingController();
+    _loadPasswordLimit();
 
     _passwordLamaController.addListener(() {
       setState(() {
@@ -64,6 +68,18 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
     });
   }
 
+  Future<void> _loadPasswordLimit() async {
+    try {
+      final profile = await const ProfileRepositoryImpl().getCurrentProfile();
+      if (!mounted) return;
+      setState(() {
+        _passwordChangeRemaining = profile.passwordChangeRemaining;
+      });
+    } catch (_) {
+      // Tetap gunakan batas aman maksimal 2 sampai server diverifikasi.
+    }
+  }
+
   @override
   void dispose() {
     _passwordLamaController.dispose();
@@ -72,28 +88,145 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
     super.dispose();
   }
 
-  // Check apakah semua form terisi
+  void _tampilkanNotifMobile(
+    BuildContext context, {
+    required String pesan,
+    bool isError = false,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 3),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isError ? const Color(0xFFB91C1C) : primaryGreen,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isError ? Icons.error_outline_rounded : Icons.check_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pesan,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Indikator aturan keamanan password baru
+  bool get _hasMinLength => _passwordBaruController.text.length >= 8;
+  bool get _hasUppercase =>
+      RegExp(r'[A-Z]').hasMatch(_passwordBaruController.text);
+  bool get _hasLowercase =>
+      RegExp(r'[a-z]').hasMatch(_passwordBaruController.text);
+  bool get _hasNumber => RegExp(r'\d').hasMatch(_passwordBaruController.text);
+  bool get _hasSpecialChar =>
+      RegExp(r'[!@#\$%\^&\*]').hasMatch(_passwordBaruController.text);
+
+  int get _strengthScore {
+    int score = 0;
+    if (_hasMinLength) score++;
+    if (_hasUppercase) score++;
+    if (_hasLowercase) score++;
+    if (_hasNumber) score++;
+    if (_hasSpecialChar) score++;
+    return score;
+  }
+
+  ({String label, Color color, double progress}) get _passwordStrength {
+    if (!_isPasswordBaruFilled) {
+      return (label: '', color: inactiveCheck, progress: 0.0);
+    }
+    final score = _strengthScore;
+    if (score <= 2) {
+      return (label: 'Tidak Aman', color: errorRed, progress: 0.25);
+    } else if (score == 3) {
+      return (
+        label: 'Kurang Aman',
+        color: const Color(0xFFF59E0B),
+        progress: 0.5,
+      );
+    } else if (score == 4) {
+      return (label: 'Aman', color: const Color(0xFF16A34A), progress: 0.75);
+    } else {
+      return (label: 'Sangat Aman', color: primaryGreen, progress: 1.0);
+    }
+  }
+
+  bool get _isSameAsOldPassword =>
+      _isPasswordLamaFilled &&
+      _isPasswordBaruFilled &&
+      _passwordBaruController.text == _passwordLamaController.text;
+
+  // Check apakah semua form terisi dan memenuhi seluruh aturan keamanan
   bool get _isFormValid =>
+      _passwordChangeRemaining > 0 &&
       _isPasswordLamaFilled &&
       _isPasswordBaruFilled &&
       _isKonfirmasiPasswordFilled &&
-      _passwordBaruController.text.length >= 8 &&
-      RegExp(r'^(?=.*[A-Za-z])(?=.*\d).+$')
-          .hasMatch(_passwordBaruController.text) &&
+      !_isSameAsOldPassword &&
+      _hasMinLength &&
+      _hasUppercase &&
+      _hasLowercase &&
+      _hasNumber &&
+      _hasSpecialChar &&
       _passwordBaruController.text == _konfirmasiPasswordController.text;
 
   Future<void> _saveChanges() async {
+    if (_passwordChangeRemaining <= 0) {
+      _showError(
+        'Batas penggantian kata sandi maksimal 2 kali telah tercapai.',
+      );
+      return;
+    }
     if (!_isPasswordLamaFilled) {
       _showError('Password lama wajib diisi.');
       return;
     }
-    if (_passwordBaruController.text.length < 8) {
-      _showError('Password baru minimal 8 karakter.');
+    if (_passwordBaruController.text == _passwordLamaController.text) {
+      _showError('Password baru harus berbeda dari password lama.');
       return;
     }
-    if (!RegExp(r'^(?=.*[A-Za-z])(?=.*\d).+$')
-        .hasMatch(_passwordBaruController.text)) {
-      _showError('Password baru harus berisi huruf dan angka.');
+    if (!_hasMinLength ||
+        !_hasUppercase ||
+        !_hasLowercase ||
+        !_hasNumber ||
+        !_hasSpecialChar) {
+      _showError('Password baru belum memenuhi seluruh kriteria keamanan.');
       return;
     }
     if (_passwordBaruController.text != _konfirmasiPasswordController.text) {
@@ -107,12 +240,7 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
         newPassword: _passwordBaruController.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password berhasil diubah'),
-          backgroundColor: primaryGreen,
-        ),
-      );
+      _tampilkanNotifMobile(context, pesan: 'Password berhasil diubah.');
       Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
@@ -123,12 +251,13 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    _tampilkanNotifMobile(context, pesan: message, isError: true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final strength = _passwordStrength;
+
     // Header ditaruh di dalam Column (bukan appBar) supaya konten
     // tidak menabrak header, sama seperti halaman Profil Saya.
     return AppScaffold(
@@ -170,8 +299,10 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              const Text(
-                                'Masukkan password lama dan buat password baru yang kuat',
+                              Text(
+                                'Masukkan password lama dan buat password baru yang kuat. '
+                                'Password baru harus berbeda dari 2 password sebelumnya. '
+                                'Sisa penggantian: $_passwordChangeRemaining dari 2 kali.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: textGrey,
@@ -218,7 +349,7 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
                               const SizedBox(height: 10),
                               _buildPasswordField(
                                 controller: _passwordBaruController,
-                                placeholder: 'Masukkan password baru',
+                                placeholder: 'Minimal 8 karakter',
                                 obscure: _obscurePasswordBaru,
                                 isFilled: _isPasswordBaruFilled,
                                 onToggleObscure: () {
@@ -227,6 +358,106 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
                                         !_obscurePasswordBaru;
                                   });
                                 },
+                              ),
+                              if (_isPasswordBaruFilled) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                          value: strength.progress,
+                                          minHeight: 6,
+                                          backgroundColor: const Color(
+                                            0xFFE2E8F0,
+                                          ),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                strength.color,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      strength.label,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: strength.color,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              if (_isSameAsOldPassword) ...[
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Password baru tidak boleh sama dengan password lama.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: errorRed,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 14),
+
+                              // INDIKATOR KRITERIA PASSWORD
+                              const Text(
+                                'Kata sandi harus terdiri dari:',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _buildRequirementItem(
+                                          'Minimal 8 karakter',
+                                          _hasMinLength,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _buildRequirementItem(
+                                          'Menggunakan huruf kapital (A-Z)',
+                                          _hasUppercase,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _buildRequirementItem(
+                                          'Menggunakan huruf kecil (a-z)',
+                                          _hasLowercase,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _buildRequirementItem(
+                                          'Menggunakan angka (0-9)',
+                                          _hasNumber,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _buildRequirementItem(
+                                          'Menggunakan karakter khusus (!@#\$%^&*)',
+                                          _hasSpecialChar,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 24),
 
@@ -277,14 +508,19 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            backgroundColor: Colors.white,
+                            backgroundColor: const Color.fromARGB(
+                              255,
+                              255,
+                              2,
+                              2,
+                            ),
                           ),
                           child: const Text(
                             'Batal',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: textDark,
+                              color: Color.fromARGB(255, 255, 255, 255),
                             ),
                           ),
                         ),
@@ -343,6 +579,42 @@ class _UbahPasswordScreenState extends State<UbahPasswordScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRequirementItem(String text, bool isMet) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              color: isMet ? primaryGreen : inactiveCheck,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              size: 11,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: isMet ? primaryGreen : textGrey,
+              fontWeight: isMet ? FontWeight.w600 : FontWeight.w500,
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

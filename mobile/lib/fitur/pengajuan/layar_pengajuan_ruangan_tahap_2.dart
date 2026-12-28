@@ -136,7 +136,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
             top: false,
             child: Column(
               children: [
-                const AppPageHeader(title: 'Detail Ruangan'),
+                const HeaderDetailRuangan(),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -200,7 +200,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   const Text(
-                                    'Isi form',
+                                    'Isi Form',
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: Color(0xFF1E293B),
@@ -262,7 +262,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
 
                         // Kegiatan
                         const Text(
-                          'Kegiatan:',
+                          'Nama Kegiatan :',
                           style: TextStyle(
                             fontSize: 16,
                             color: Color(0xFF1E293B),
@@ -288,7 +288,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                             controller: _kegiatanController,
                             textCapitalization: TextCapitalization.sentences,
                             decoration: const InputDecoration(
-                              hintText: 'Ketik kegiatan',
+                              hintText: 'Masukkan Nama Kegiatan',
                               hintStyle: TextStyle(
                                 color: Color(0xFF64748B),
                                 fontSize: 14,
@@ -307,7 +307,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
 
                         // Pilih Penanggung Jawab
                         const Text(
-                          'Pilih penanggung Jawab :',
+                          'Pilih Penanggung Jawab :',
                           style: TextStyle(
                             fontSize: 16,
                             color: Color(0xFF1E293B),
@@ -321,7 +321,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
 
                         // Tanggal Peminjaman
                         const Text(
-                          'Tanggal Peminjaman:',
+                          'Tanggal Peminjaman :',
                           style: TextStyle(
                             fontSize: 16,
                             color: Color(0xFF1E293B),
@@ -580,7 +580,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
 
                         // Keterangan
                         const Text(
-                          'Keterangan',
+                          '( Opsional ) Keterangan :',
                           style: TextStyle(
                             fontSize: 16,
                             color: Color(0xFF1E293B),
@@ -685,7 +685,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                           .showSnackBar(
                                             const SnackBar(
                                               content: Text(
-                                                'Kegiatan dan penanggung jawab wajib diisi.',
+                                                'Nama Kegiatan dan penanggung jawab wajib diisi.',
                                               ),
                                             ),
                                           );
@@ -699,7 +699,6 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                         : <String, dynamic>{};
                                     arguments.addAll({
                                       'kegiatan': kegiatan,
-                                      'jenisKegiatan': 'akademik',
                                       'penanggungJawab':
                                           selectedResponsible.name,
                                       'penanggungJawabId':
@@ -735,7 +734,7 @@ class _IsiFoRuanganScreenState extends State<IsiFoRuanganScreen> {
                                     size: 20,
                                   ),
                                   label: const Text(
-                                    'Lanjut isi form',
+                                    'Lanjut isi Form',
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,

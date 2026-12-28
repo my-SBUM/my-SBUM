@@ -28,6 +28,58 @@ class ApiRoomRequestDataSource {
 
   final AuthService authService;
 
+  Future<bool> checkRoomAvailability({
+    required int roomId,
+    required String date,
+    required String startTime,
+    required String endTime,
+  }) async {
+    final token = await _sessionToken();
+    final uri = ApiConfiguration.endpoint(
+      'rooms/$roomId/availability',
+      queryParameters: {
+        'date': date,
+        'start_time': startTime,
+        'end_time': endTime,
+      },
+    );
+
+    late final http.Response response;
+    try {
+      response = await http
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      throw const RoomRequestException(
+        'Server belum merespons. Coba periksa jadwal kembali.',
+      );
+    } on http.ClientException {
+      throw const RoomRequestException(
+        'Server tidak dapat dijangkau. Periksa koneksi.',
+      );
+    }
+
+    if (response.statusCode != 200) _throwResponseError(response);
+    final decoded = _decodeResponse(response);
+    if (decoded['available'] is! bool) {
+      throw const RoomRequestException(
+        'Respons ketersediaan ruangan tidak valid.',
+      );
+    }
+    if (decoded['available'] == false &&
+        decoded['message'] is String &&
+        decoded['message'].toString().trim().isNotEmpty) {
+      throw RoomRequestException(decoded['message'].toString());
+    }
+    return decoded['available'] as bool;
+  }
+
   Future<List<RequestRecord>> getMyRoomRequests() async {
     final response = await _get('room-requests');
     if (response.statusCode != 200) _throwResponseError(response);
@@ -194,7 +246,6 @@ class ApiRoomRequestDataSource {
     required int roomId,
     required String responsibleIdNumber,
     required String activity,
-    required String jenisKegiatan,
     required String date,
     required String startTime,
     required String endTime,
@@ -222,7 +273,6 @@ class ApiRoomRequestDataSource {
               'room_id': roomId,
               'responsible_id_number': responsibleIdNumber,
               'activity': activity,
-              'jenis_kegiatan': jenisKegiatan,
               'date': date,
               'start_time': startTime,
               'end_time': endTime,

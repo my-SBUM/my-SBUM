@@ -18,6 +18,16 @@ class AuthService {
   const AuthService();
   static const _storage = FlutterSecureStorage();
 
+  Future<void> requestPasswordReset(String email) async {
+    final response = await _send('forgot-password', data: {'email': email});
+    if (response.statusCode == 429) {
+      throw const AuthException(
+        'Terlalu banyak permintaan. Coba lagi beberapa menit kemudian.',
+      );
+    }
+    if (response.statusCode != 200) _throwResponseError(response);
+  }
+
   Future<void> register({
     required String name,
     required String identifier,

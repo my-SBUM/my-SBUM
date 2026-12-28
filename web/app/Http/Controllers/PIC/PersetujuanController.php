@@ -32,7 +32,7 @@ class PersetujuanController extends Controller
                 ->leftJoin('alats', 'peminjaman.id_alat', '=', 'alats.id_alat')
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
                 ->where(function ($q) use ($picId) {
-                    $q->where('alats.id_number_pic', $picId)
+                    $q->where('alats.id_number', $picId)
                       ->orWhere('ruangans.id_number', $picId);
                 });
 

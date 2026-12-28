@@ -100,7 +100,7 @@ def test_admin_peralatan_crud(driver):
     )
 
     # Pilih PIC pertama jika tersedia (opsional)
-    select_pic = Select(modal_tambah.find_element(By.NAME, "id_number_pic"))
+    select_pic = Select(modal_tambah.find_element(By.NAME, "id_number"))
     if len(select_pic.options) > 1:
         select_pic.select_by_index(1)
 

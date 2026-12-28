@@ -16,11 +16,6 @@ class MockAppService {
     // TODO: sambungkan ke API
   }
 
-  Future<void> requestPasswordReset(String email) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    // TODO: sambungkan ke API
-  }
-
   Future<void> submitRequest() async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     // TODO: sambungkan ke API

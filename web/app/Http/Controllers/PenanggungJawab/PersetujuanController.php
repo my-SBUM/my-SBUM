@@ -88,7 +88,7 @@ class PersetujuanController extends Controller
             $q = DB::table('peminjaman')
                 ->leftJoin('users as peminjam', 'peminjaman.id_peminjam', '=', "peminjam.{$userPk}")
                 ->leftJoin('alats', 'peminjaman.id_alat', '=', 'alats.id_alat')
-                ->leftJoin('users as pic_alat', 'alats.id_number_pic', '=', "pic_alat.{$userPk}")
+                ->leftJoin('users as pic_alat', 'alats.id_number', '=', "pic_alat.{$userPk}")
                 ->leftJoin('ruangans', 'peminjaman.id_ruangan', '=', 'ruangans.id_ruangan')
                 ->leftJoin('users as pic_ruang', 'ruangans.id_number', '=', "pic_ruang.{$userPk}");
 
@@ -149,7 +149,7 @@ class PersetujuanController extends Controller
                 'pk' => 'id_alat',
                 'name' => 'name_alat',
                 'code' => 'kode_alat',
-                'pic_fk' => 'id_number_pic',
+                'pic_fk' => 'id_number',
             ],
             'mobile_room_requests' => [
                 'kat' => 'RUANGAN',
@@ -171,7 +171,7 @@ class PersetujuanController extends Controller
             $cols = Schema::getColumnListing($tbl);
             $userFk = $this->findColumn($cols, ['requester_id_number', 'id_peminjam', 'id_number_peminjam', 'id_number', 'id_user', 'user_id']);
             $assetFk = $this->findColumn($cols, ['equipment_id', 'room_id', $cfg['fk'], 'alat_id', 'ruangan_id']);
-            $picFk = $this->findColumn($cols, ['responsible_id_number', 'pic_id', 'id_number_pic']);
+            $picFk = $this->findColumn($cols, ['responsible_id_number', 'pic_id', 'id_number']);
 
             $q = DB::table($tbl);
             if ($userFk && !empty($userCols)) {
@@ -402,16 +402,33 @@ class PersetujuanController extends Controller
             && !$sudahDikembalikanSebelumnya
             && ($isCancelled || !$isApproved)
         ) {
-            $qtyKembali = (int) ($row->jumlah ?? 1);
+            $qtyKembali = 1;
+            if (Schema::hasTable('mobile_equipment_requests')) {
+                $mobileQuantity = DB::table('mobile_equipment_requests')
+                    ->where('peminjaman_id', $request->row_id)
+                    ->value('quantity');
+                if ($mobileQuantity !== null) {
+                    $qtyKembali = (int) $mobileQuantity;
+                } elseif (isset($row->jumlah)) {
+                    $qtyKembali = (int) $row->jumlah;
+                }
+            } elseif (isset($row->jumlah)) {
+                $qtyKembali = (int) $row->jumlah;
+            }
             $alat = DB::table('alats')->where('id_alat', $row->id_alat)->first();
 
             if ($alat) {
                 $stokBaru = (int) ($alat->stok ?? 0) + $qtyKembali;
-                DB::table('alats')->where('id_alat', $row->id_alat)->update([
+                $stockChanges = [
                     'stok' => $stokBaru,
-                    'status_alat' => 'tersedia',
                     'updated_at' => now(),
-                ]);
+                ];
+                if (($alat->status_alat ?? null) !== 'maintenance') {
+                    $stockChanges['status_alat'] = 'tersedia';
+                }
+                DB::table('alats')
+                    ->where('id_alat', $row->id_alat)
+                    ->update($stockChanges);
             }
         }
 

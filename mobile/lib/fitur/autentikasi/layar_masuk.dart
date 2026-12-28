@@ -28,11 +28,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? get _kesalahanIdentitas {
     final nilai = _nimController.text.trim();
-    if (nilai.isEmpty) return 'Masukkan NIM/NIP atau email.';
+    if (nilai.isEmpty) return 'Masukkan NIM/NIP.';
     if (nilai.runes.length > 100) return 'Identitas maksimal 100 karakter.';
     if (RegExp(r'^[0-9]+$').hasMatch(nilai)) return null;
     if (!nilai.contains('@'))
-      return 'Gunakan angka untuk NIM/NIP, atau masukkan email.';
+      return 'Gunakan angka untuk NIM/NIP.';
     if (!RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(nilai)) {
       return 'Periksa format email, misalnya nama@kampus.ac.id.';
     }
@@ -153,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // 3. Label & Input NIM/NIP
                 const Text(
-                  'NIM/NIP atau email',
+                  'NIM/NIP',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -169,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: InputDecoration(
                     errorText: _sudahDicoba ? _kesalahanIdentitas : null,
                     errorMaxLines: 3,
-                    hintText: 'Masukkan NIM/NIP atau email',
+                    hintText: 'Masukkan NIM/NIP',
                     hintStyle: const TextStyle(color: hintColor, fontSize: 14),
                     prefixIcon: const Icon(
                       Icons.badge_outlined,

@@ -852,6 +852,15 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                                 final canceled = await CancelRequestDialog.show(
                                   context,
                                   requestId: data.id,
+                                  ruangan: _cleanRoomTitle(data.title),
+                                  tanggal: data.date,
+                                  waktu: data.date,
+                                  pic: data.isRoom
+                                      ? data.roomPicName
+                                      : data.equipmentPicName,
+                                  picPhone: data.isRoom
+                                      ? data.roomPicPhone
+                                      : data.equipmentPicPhone,
                                   isRoomRequest: data.isRoom,
                                 );
                                 if (canceled && mounted) {

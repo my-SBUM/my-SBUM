@@ -17,9 +17,96 @@ class CancelRequestDialog {
   static const Color _border = Color(0xFFE5E7EB);
   static const Color _detailBg = Color(0xFFF9FAFC);
 
+  /// Menampilkan notifikasi mengambang (floating toast) versi mobile.
+  static void _tampilkanNotifMobile(
+    BuildContext context, {
+    required String pesan,
+    bool isError = false,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 3),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isError ? const Color(0xFFB91C1C) : const Color(0xFF0A6332),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isError ? Icons.error_outline_rounded : Icons.check_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pesan,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Mengambil bagian tanggal saja jika string masih tergabung dengan pemisah "•".
+  static String _formatTanggal(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('•')) {
+      return trimmed.split('•').first.trim();
+    }
+    return trimmed;
+  }
+
+  /// Mengambil bagian jam/waktu saja jika string masih tergabung dengan pemisah "•".
+  static String _formatWaktu(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('•')) {
+      return trimmed.split('•').last.trim();
+    }
+    return trimmed;
+  }
+
+  /// Mengambil nama PIC saja jika string masih memuat "Penanggung jawab:".
+  static String _formatPic(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('•')) {
+      return trimmed.split('•').first.trim();
+    }
+    return trimmed;
+  }
+
   /// Menampilkan dialog konfirmasi pembatalan.
   ///
-  /// [ruangan], [tanggal], [waktu], dan [pic] bersifat opsional.
+  /// [ruangan], [tanggal], [waktu], [pic], dan [picPhone] bersifat opsional.
   /// Kartu detail hanya tampil untuk data yang diisi.
   static Future<bool> show(
     BuildContext context, {
@@ -28,13 +115,25 @@ class CancelRequestDialog {
     String? tanggal,
     String? waktu,
     String? pic,
+    String? picPhone,
     bool? isRoomRequest,
   }) async {
+    final formattedTanggal = tanggal != null ? _formatTanggal(tanggal) : null;
+    final formattedWaktu = waktu != null ? _formatWaktu(waktu) : null;
+    final formattedPic = pic != null ? _formatPic(pic) : null;
+    final formattedPhone = picPhone?.trim();
+
     final details = <MapEntry<String, String>>[
-      if (ruangan != null) MapEntry('Ruangan', ruangan),
-      if (tanggal != null) MapEntry('Tanggal', tanggal),
-      if (waktu != null) MapEntry('Waktu', waktu),
-      if (pic != null) MapEntry('PIC', pic),
+      if (ruangan != null && ruangan.trim().isNotEmpty)
+        MapEntry('Ruangan', ruangan.trim()),
+      if (formattedTanggal != null && formattedTanggal.isNotEmpty)
+        MapEntry('Tanggal', formattedTanggal),
+      if (formattedWaktu != null && formattedWaktu.isNotEmpty)
+        MapEntry('Waktu', formattedWaktu),
+      if (formattedPic != null && formattedPic.isNotEmpty)
+        MapEntry('PIC', formattedPic),
+      if (formattedPhone != null && formattedPhone.isNotEmpty)
+        MapEntry('No. HP PIC', formattedPhone),
     ];
 
     final confirmed = await showDialog<bool>(
@@ -80,7 +179,7 @@ class CancelRequestDialog {
 
                 // Judul
                 const Text(
-                  'Batalkan peminjaman?',
+                  'Batalkan Peminjaman?',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -92,8 +191,10 @@ class CancelRequestDialog {
 
                 // Deskripsi
                 const Text(
-                  'Pastikan Anda ingin membatalkan peminjaman ini sebelum '
-                  'melanjutkan. Aksi ini tidak dapat dibatalkan.',
+                  'Pengajuan yang sudah disetujui hingga tahap akhir '
+                  '(Admin SBUM) tidak dapat dibatalkan secara mandiri. '
+                  'Jika sudah terlanjur disetujui, silakan hubungi PIC '
+                  'yang tertera di bawah ini.',
                   style: TextStyle(fontSize: 15, height: 1.5, color: _textGrey),
                 ),
 
@@ -197,14 +298,15 @@ class CancelRequestDialog {
         await const MockAppService().cancelRequest(requestId);
       }
       if (!context.mounted) return false;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pengajuan berhasil dibatalkan.')),
-      );
+      _tampilkanNotifMobile(context, pesan: 'Pengajuan berhasil dibatalkan.');
       return true;
     } catch (error) {
       if (!context.mounted) return false;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Pembatalan gagal: $error')));
+      _tampilkanNotifMobile(
+        context,
+        pesan: 'Pembatalan gagal: $error',
+        isError: true,
+      );
       return false;
     }
   }

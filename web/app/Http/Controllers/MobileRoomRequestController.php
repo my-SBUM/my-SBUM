@@ -17,6 +17,41 @@ use Illuminate\Validation\ValidationException;
 
 class MobileRoomRequestController extends Controller
 {
+    public function availability(Request $request, int $roomId): JsonResponse
+    {
+        abort_unless($request->user()->is_active, 401);
+        abort_unless(Ruangan::query()->whereKey($roomId)->exists(), 404);
+
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+        ]);
+
+        $conflict = $this->findScheduleConflict(
+            $roomId,
+            $data['date'],
+            $data['start_time'].':00',
+            $data['end_time'].':00',
+        );
+
+        if ($conflict !== null) {
+            return response()->json([
+                'available' => false,
+                'message' => sprintf(
+                    'Ruangan sudah dipinjam pada %s - %s pada tanggal tersebut.',
+                    substr((string) $conflict->jam_mulai, 0, 5),
+                    substr((string) $conflict->jam_selesai, 0, 5),
+                ),
+            ], 200)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->json([
+            'available' => true,
+            'message' => 'Ruangan tersedia pada jadwal yang dipilih.',
+        ], 200)->header('Cache-Control', 'no-store');
+    }
+
     public function responsibles(Request $request): JsonResponse
     {
         abort_unless($request->user()->is_active, 401);
@@ -76,7 +111,7 @@ class MobileRoomRequestController extends Controller
             ->forRequests($requests);
 
         $rooms = Ruangan::query()
-            ->leftJoin('users as room_pic', 'room_pic.id_number', '=', 'ruangans.id_number_pic')
+            ->leftJoin('users as room_pic', 'room_pic.id_number', '=', 'ruangans.id_number')
             ->select([
                 'ruangans.id_ruangan',
                 'ruangans.kapasitas',
@@ -149,7 +184,7 @@ class MobileRoomRequestController extends Controller
             ],
             'activity' => ['required', 'string', 'max:120'],
             'jenis_kegiatan' => [
-                'required',
+                'nullable',
                 Rule::in(['akademik', 'non-akademik']),
             ],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
@@ -166,10 +201,32 @@ class MobileRoomRequestController extends Controller
             $startMinutes,
             $endMinutes
         ): Peminjaman {
+            Ruangan::query()
+                ->whereKey($data['room_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $conflict = $this->findScheduleConflict(
+                $data['room_id'],
+                $data['date'],
+                $data['start_time'].':00',
+                $data['end_time'].':00',
+            );
+
+            if ($conflict !== null) {
+                throw ValidationException::withMessages([
+                    'schedule' => sprintf(
+                        'Ruangan sudah dipinjam pada %s - %s pada tanggal tersebut.',
+                        substr((string) $conflict->jam_mulai, 0, 5),
+                        substr((string) $conflict->jam_selesai, 0, 5),
+                    ),
+                ]);
+            }
+
             $now = now();
             $peminjaman = Peminjaman::query()->create([
                 'name_kegiatan' => $data['activity'],
-                'jenis_kegiatan' => $data['jenis_kegiatan'],
+                'jenis_kegiatan' => $data['jenis_kegiatan'] ?? 'akademik',
                 'hari_tanggal' => $data['date'],
                 'tanggal_mulai' => $data['date'],
                 'tanggal_selesai' => $data['date'],
@@ -220,7 +277,7 @@ class MobileRoomRequestController extends Controller
                 'room_id' => $data['room_id'],
                 'responsible_id_number' => $data['responsible_id_number'],
                 'activity' => $data['activity'],
-                'jenis_kegiatan' => $data['jenis_kegiatan'],
+                'jenis_kegiatan' => $data['jenis_kegiatan'] ?? null,
                 'booking_date' => $data['date'],
                 'start_time' => $data['start_time'].':00',
                 'end_time' => $data['end_time'].':00',
@@ -285,5 +342,38 @@ class MobileRoomRequestController extends Controller
         [$hours, $minutes] = array_map('intval', explode(':', $time));
 
         return ($hours * 60) + $minutes;
+    }
+
+    private function findScheduleConflict(
+        int $roomId,
+        string $date,
+        string $startTime,
+        string $endTime,
+    ): ?object {
+        return Peminjaman::query()
+            ->where('id_ruangan', $roomId)
+            ->whereRaw(
+                "LOWER(status_persetujuan) NOT LIKE 'ditolak%'
+                AND LOWER(status_persetujuan) NOT LIKE 'dibatalkan%'
+                AND LOWER(status_persetujuan) NOT LIKE 'batal%'
+                AND LOWER(status_persetujuan) NOT IN ('rejected', 'selesai')",
+            )
+            ->where(function ($query) use ($date): void {
+                $query
+                    ->where('hari_tanggal', $date)
+                    ->orWhere(function ($rangeQuery) use ($date): void {
+                        $rangeQuery
+                            ->whereNotNull('tanggal_mulai')
+                            ->whereNotNull('tanggal_selesai')
+                            ->where('tanggal_mulai', '<=', $date)
+                            ->where('tanggal_selesai', '>=', $date);
+                    });
+            })
+            ->whereNotNull('jam_mulai')
+            ->whereNotNull('jam_selesai')
+            ->where('jam_mulai', '<', $endTime)
+            ->where('jam_selesai', '>', $startTime)
+            ->orderBy('jam_mulai')
+            ->first(['jam_mulai', 'jam_selesai']);
     }
 }

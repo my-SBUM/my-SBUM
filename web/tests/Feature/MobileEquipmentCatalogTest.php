@@ -29,7 +29,7 @@ class MobileEquipmentCatalogTest extends TestCase
             $table->unsignedInteger('jumlah_unit')->default(0);
             $table->string('lokasi_penyimpanan')->nullable();
             $table->string('status_alat');
-            $table->unsignedBigInteger('id_number_pic')->nullable();
+            $table->unsignedBigInteger('id_number')->nullable();
             $table->string('path_foto')->nullable();
         });
 
@@ -47,7 +47,7 @@ class MobileEquipmentCatalogTest extends TestCase
             'jumlah_unit' => 8,
             'lokasi_penyimpanan' => 'Gudang Audio',
             'status_alat' => 'tersedia',
-            'id_number_pic' => 10001,
+            'id_number' => 10001,
         ]);
     }
 
@@ -63,5 +63,21 @@ class MobileEquipmentCatalogTest extends TestCase
             ->assertJsonPath('data.0.pic_name', 'PIC Audio')
             ->assertJsonPath('data.0.pic_phone', '081234567890')
             ->assertJsonPath('data.0.deskripsi_alat', 'Set mikrofon wireless');
+    }
+
+    public function test_equipment_image_endpoint_returns_database_blob(): void
+    {
+        $png = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            true,
+        );
+
+        DB::table('alats')
+            ->where('id_alat', 8)
+            ->update(['path_foto' => $png]);
+
+        $this->get('/api/alats/8/image')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
     }
 }

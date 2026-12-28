@@ -269,7 +269,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
             top: false,
             child: Column(
               children: [
-                const AppPageHeader(title: 'Detail Peralatan'),
+                const HeaderDetailPeralatan(),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -329,7 +329,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 18),
 
-                        _label('Kegiatan:'),
+                        _label('Nama Kegiatan :'),
                         const SizedBox(height: 8),
                         Container(
                           width: double.infinity,
@@ -342,7 +342,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
                             controller: _kegiatanController,
                             textCapitalization: TextCapitalization.sentences,
                             decoration: const InputDecoration(
-                              hintText: 'Ketik kegiatan',
+                              hintText: 'Masukkan Nama Kegiatan',
                               hintStyle: TextStyle(color: _muted, fontSize: 14),
                               border: InputBorder.none,
                             ),
@@ -352,13 +352,13 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 16),
 
-                        _label('Pilih penanggung Jawab :'),
+                        _label('Pilih Penanggung Jawab :'),
                         const SizedBox(height: 8),
                         _buildResponsibleDropdown(),
 
                         const SizedBox(height: 16),
 
-                        _label('Tanggal Peminjaman:'),
+                        _label('Tanggal Peminjaman :'),
                         const SizedBox(height: 8),
                         Container(
                           width: double.infinity,
@@ -413,7 +413,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 16),
 
-                        _label('Stok yang dipinjam:'),
+                        _label('Stok yang dipinjam :'),
                         const SizedBox(height: 8),
                         Text(
                           _stokTersedia == null
@@ -486,7 +486,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
 
                         const SizedBox(height: 18),
 
-                        _label('Keterangan'),
+                        _label('( Opsional ) Keterangan :'),
                         const SizedBox(height: 8),
                         Container(
                           width: double.infinity,
@@ -560,7 +560,7 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
                                     size: 20,
                                   ),
                                   label: const Text(
-                                    'Lanjut',
+                                    'Lanjut Isi Form',
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w800,
@@ -729,8 +729,8 @@ class _IsiFoPeralatanScreenState extends State<IsiFoPeralatanScreen> {
               value: _pilihanPenanggungJawabId,
               hint: Text(
                 _isLoadingResponsiblePeople
-                    ? 'Memuat penanggung jawab...'
-                    : 'Pilih penanggung jawab',
+                    ? 'Memuat Penanggung Jawab...'
+                    : 'Pilih Penanggung Jawab',
                 style: const TextStyle(color: _muted),
               ),
               icon: const Icon(

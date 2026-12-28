@@ -34,7 +34,7 @@ class MobileEquipmentRequestController extends Controller
                 'users as equipment_pic',
                 'equipment_pic.id_number',
                 '=',
-                'alats.id_number_pic',
+                'alats.id_number',
             )
             ->leftJoin(
                 'users as responsible',
@@ -296,7 +296,11 @@ class MobileEquipmentRequestController extends Controller
             if ($equipment !== null) {
                 $restoredStock = (int) $equipment->stok + (int) $equipmentRequest->quantity;
                 $stockChanges = ['stok' => $restoredStock];
-                if ($equipment->status_alat === 'tidak_tersedia' && $restoredStock > 0) {
+                if (
+                    $equipment->status_alat !== 'maintenance'
+                    && $equipment->status_alat === 'tidak_tersedia'
+                    && $restoredStock > 0
+                ) {
                     $stockChanges['status_alat'] = 'tersedia';
                 }
 

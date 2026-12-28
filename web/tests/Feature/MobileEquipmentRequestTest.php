@@ -38,7 +38,7 @@ class MobileEquipmentRequestTest extends TestCase
             $table->string('path_foto')->nullable();
             $table->string('lokasi_penyimpanan')->nullable();
             $table->text('deskripsi_alat')->nullable();
-            $table->unsignedBigInteger('id_number_pic')->nullable();
+            $table->unsignedBigInteger('id_number')->nullable();
         });
         Schema::create('peminjaman', function (Blueprint $table): void {
             $table->id('id_peminjaman');

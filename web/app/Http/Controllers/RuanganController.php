@@ -111,8 +111,8 @@ class RuanganController extends Controller
         ], JSON_UNESCAPED_UNICODE);
 
         DB::transaction(function () use ($request, $validated, $fotoBiner, $metaDeskripsi, $idGedung, $idNumber, $nomorLantai, $daftarFasilitas) {
-            // 5. Simpan data utama ke tabel ruangans
-            $ruangan = Ruangan::create([
+            // 5. Siapkan payload simpan (otomatis cocok dengan kolom id_number atau id_number)
+            $payload = [
                 'kode_ruangan' => strtoupper(trim($validated['kode_ruangan'])),
                 'name_ruangan' => $validated['name_ruangan'],
                 'kapasitas' => $validated['kapasitas'],
@@ -120,9 +120,17 @@ class RuanganController extends Controller
                 'status_ruangan' => $validated['status_ruangan'],
                 'path_foto' => $fotoBiner,
                 'id_gedung' => $idGedung,
-                'id_number_pic' => $idNumber,
                 'nomor_lantai' => $nomorLantai,
-            ]);
+            ];
+
+            if (Schema::hasColumn('ruangans', 'id_number')) {
+                $payload['id_number'] = $idNumber;
+            }
+            if (Schema::hasColumn('ruangans', 'id_number')) {
+                $payload['id_number'] = $idNumber;
+            }
+
+            $ruangan = Ruangan::create($payload);
 
             // 6. Simpan setiap item fasilitas ke tabel fasilitas dengan id_ruangan
             foreach ($daftarFasilitas as $namaFasilitas) {

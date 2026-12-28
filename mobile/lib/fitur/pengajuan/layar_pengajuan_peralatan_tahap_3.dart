@@ -417,7 +417,7 @@ class _KonfirmasiPengajuanPeralatanScreenState
             top: false,
             child: Column(
               children: [
-                const AppPageHeader(title: 'Detail Peralatan'),
+                const HeaderDetailPeralatan(),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -537,7 +537,7 @@ class _KonfirmasiPengajuanPeralatanScreenState
                         const SizedBox(height: 24),
 
                         const Text(
-                          'Konfirmasi Pengajuan',
+                          'Detail Pengajuan :',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -547,20 +547,22 @@ class _KonfirmasiPengajuanPeralatanScreenState
 
                         const SizedBox(height: 16),
 
-                        _infoCard('Kegiatan', _teks(data, 'kegiatan')),
+                        _infoCard('Nama Kegiatan', _teks(data, 'kegiatan')),
                         const SizedBox(height: 12),
                         _infoCard(
-                          'Penanggung jawab',
+                          'Nama Penanggung Jawab',
                           _teks(data, 'penanggungJawab'),
                         ),
                         const SizedBox(height: 12),
-                        _infoCard('Tanggal', _teks(data, 'tanggal')),
+                        _infoCard('Tanggal Peminjaman', _teks(data, 'tanggal')),
                         const SizedBox(height: 12),
-                        _infoCard('Waktu', waktu),
+                        _infoCard('Waktu Peminjaman', waktu),
                         const SizedBox(height: 12),
-                        _infoCard('Durasi', durasi),
+                        _infoCard('Durasi Peminjaman', durasi),
                         const SizedBox(height: 12),
                         _infoCard('Jumlah Stok', _teks(data, 'jumlahUnit')),
+                        const SizedBox(height: 12),
+                        _infoCard('Keterangan', _teks(data, 'keterangan')),
 
                         const SizedBox(height: 32),
 
@@ -628,7 +630,7 @@ class _KonfirmasiPengajuanPeralatanScreenState
                                           ),
                                         )
                                       : const Text(
-                                          'Konfirmasi',
+                                          'Konfirmasi Pengajuan',
                                           style: TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.w800,

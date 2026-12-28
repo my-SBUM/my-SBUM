@@ -9,6 +9,7 @@ import 'package:my_sbum/komponen/latar_halaman_aplikasi.dart';
 import 'package:my_sbum/komponen/kepala_halaman_aplikasi.dart';
 import 'package:my_sbum/data/repositori/implementasi_repositori_ruangan.dart';
 import 'package:my_sbum/model/ruangan.dart';
+import 'package:my_sbum/data/sumber_data/sumber_data_pengajuan_ruangan_api.dart';
 
 /// Keterangan kelas: DetailRuanganPeminjamanScreen adalah widget layar yang menjadi titik interaksi pengguna dan dapat meneruskan navigasi.
 class DetailRuanganPeminjamanScreen extends StatefulWidget {
@@ -28,14 +29,75 @@ class _DetailRuanganPeminjamanScreenState
   DateTime? _tanggalPeminjaman;
   TimeOfDay? _jamMulai;
   TimeOfDay? _jamSelesai;
+  bool _isCheckingAvailability = false;
 
   final _repository = const RuanganRepositoryImpl();
+  final _requestDataSource = const ApiRoomRequestDataSource();
 
   static const Color _ink = Color(0xFF1E293B);
   static const Color _hint = Color(0xFF94A3B8);
 
   bool get _isLengkap =>
       _tanggalPeminjaman != null && _jamMulai != null && _jamSelesai != null;
+
+  void _tampilkanNotifMobile(
+    BuildContext context, {
+    required String pesan,
+    bool isError = false,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 3),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: isError ? const Color(0xFFB91C1C) : const Color(0xFF0A6332),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isError ? Icons.error_outline_rounded : Icons.check_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pesan,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   // Ambil objek Ruangan dari parameter constructor atau arguments rute navigasi
   Ruangan? get _ruangan {
@@ -147,8 +209,10 @@ class _DetailRuanganPeminjamanScreenState
       final otherMinutes = _menit(other);
       if ((mulai && selectedMinutes >= otherMinutes) ||
           (!mulai && selectedMinutes <= otherMinutes)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Jam selesai harus setelah jam mulai.')),
+        _tampilkanNotifMobile(
+          context,
+          pesan: 'Jam selesai harus setelah jam mulai.',
+          isError: true,
         );
         return;
       }
@@ -163,7 +227,36 @@ class _DetailRuanganPeminjamanScreenState
     });
   }
 
-  void _lanjut() {
+  Future<void> _lanjut() async {
+    final ruangan = _ruangan;
+    final roomId = ruangan?.idRuangan;
+    if (ruangan == null ||
+        roomId == null ||
+        _tanggalPeminjaman == null ||
+        _jamMulai == null ||
+        _jamSelesai == null) {
+      return;
+    }
+
+    setState(() => _isCheckingAvailability = true);
+    try {
+      final tanggal =
+          '${_tanggalPeminjaman!.year}-${_tanggalPeminjaman!.month.toString().padLeft(2, '0')}-${_tanggalPeminjaman!.day.toString().padLeft(2, '0')}';
+      await _requestDataSource.checkRoomAvailability(
+        roomId: roomId,
+        date: tanggal,
+        startTime: _formatJam(_jamMulai!),
+        endTime: _formatJam(_jamSelesai!),
+      );
+    } on RoomRequestException catch (error) {
+      if (!mounted) return;
+      _tampilkanNotifMobile(context, pesan: error.message, isError: true);
+      return;
+    } finally {
+      if (mounted) setState(() => _isCheckingAvailability = false);
+    }
+
+    if (!mounted) return;
     final previous = ModalRoute.of(context)?.settings.arguments;
     final arguments = previous is Map
         ? Map<String, dynamic>.from(previous)
@@ -311,7 +404,7 @@ class _DetailRuanganPeminjamanScreenState
             top: false,
             child: Column(
               children: [
-                const AppPageHeader(title: 'Detail Ruangan'),
+                const HeaderDetailRuangan(),
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
@@ -619,7 +712,12 @@ class _DetailRuanganPeminjamanScreenState
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: (lengkap && available) ? _lanjut : null,
+                            onPressed:
+                                (lengkap &&
+                                    available &&
+                                    !_isCheckingAvailability)
+                                ? _lanjut
+                                : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0A6332),
                               foregroundColor: Colors.white,
@@ -637,7 +735,7 @@ class _DetailRuanganPeminjamanScreenState
                                 Icon(Icons.arrow_forward_rounded, size: 22),
                                 SizedBox(width: 8),
                                 Text(
-                                  'Lanjut isi form',
+                                  'Lanjut isi Form',
                                   style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w800,

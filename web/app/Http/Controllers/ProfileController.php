@@ -28,7 +28,7 @@ class ProfileController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
-            'email' => 'required|email|max:100|unique:users,email,'.$user->id_number.',id_number',
+            'email' => 'required|email|max:100|unique:users,email,' . $user->id_number . ',id_number',
             'phone_number' => 'required|string|max:20',
             'profile_picture' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:2048'],
         ]);
@@ -56,7 +56,7 @@ class ProfileController extends Controller
                 ]);
         } catch (\Exception $e) {
             if ($profilePhotoPath !== $previousProfilePhotoPath && $profilePhotoPath !== null) {
-                if (! Storage::disk('public')->delete($profilePhotoPath)) {
+                if (!Storage::disk('public')->delete($profilePhotoPath)) {
                     Log::warning('Failed to remove a profile photo after the profile update failed.', [
                         'id_number' => $user->id_number,
                         'path' => $profilePhotoPath,
@@ -64,11 +64,11 @@ class ProfileController extends Controller
                 }
             }
 
-            return back()->with('error', 'Gagal memperbarui profil: '.$e->getMessage());
+            return back()->with('error', 'Gagal memperbarui profil: ' . $e->getMessage());
         }
 
         if ($previousProfilePhotoPath !== null && $previousProfilePhotoPath !== $profilePhotoPath) {
-            if (! Storage::disk('public')->delete($previousProfilePhotoPath)) {
+            if (!Storage::disk('public')->delete($previousProfilePhotoPath)) {
                 Log::warning('Failed to delete the previous profile photo.', [
                     'id_number' => $user->id_number,
                     'path' => $previousProfilePhotoPath,
@@ -86,27 +86,59 @@ class ProfileController extends Controller
     {
         $request->validate([
             'current_password' => 'required',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'regex:/[A-Z]/',       // huruf kapital
+                'regex:/[a-z]/',       // huruf kecil
+                'regex:/\d/',          // angka
+                'regex:/[!@#$%^&*]/',  // karakter khusus
+            ],
         ]);
 
         $user = Auth::user();
 
-        // Pengecekan password lama
-        if (! Hash::check($request->current_password, $user->password)) {
-            return back()->withErrors(['current_password' => 'Password saat ini tidak sesuai.']);
+        // 1. Cek apakah sudah mencapai batas maksimal 2 kali ganti password
+        if (($user->password_change_count ?? 0) >= 2) {
+            return back()->withErrors([
+                'password' => 'Batas penggantian kata sandi (maksimal 2 kali) telah tercapai.',
+            ]);
+        }
+
+        // 2. Pengecekan password lama
+        if (!Hash::check($request->current_password, $user->password)) {
+            return back()->withErrors([
+                'current_password' => 'Password saat ini tidak sesuai.',
+            ]);
+        }
+
+        // 3. Cek agar password baru berbeda dari password saat ini & 2 password sebelumnya
+        if (
+            Hash::check($request->password, $user->password) ||
+            (!empty($user->previous_password_1) && Hash::check($request->password, $user->previous_password_1)) ||
+            (!empty($user->previous_password_2) && Hash::check($request->password, $user->previous_password_2))
+        ) {
+            return back()->withErrors([
+                'password' => 'Password baru tidak boleh sama dengan 2 password sebelumnya.',
+            ]);
         }
 
         try {
             DB::table('users')
                 ->where('id_number', $user->id_number)
                 ->update([
+                    'previous_password_2' => $user->previous_password_1 ?? null,
+                    'previous_password_1' => $user->password,
                     'password' => Hash::make($request->password),
+                    'password_change_count' => ($user->password_change_count ?? 0) + 1,
                     'updated_at' => now(),
                 ]);
 
             return back()->with('success', 'Kata sandi berhasil diperbarui!');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal mengubah kata sandi: '.$e->getMessage());
+            return back()->with('error', 'Gagal mengubah kata sandi: ' . $e->getMessage());
         }
     }
 }
