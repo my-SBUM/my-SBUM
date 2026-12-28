@@ -254,7 +254,7 @@
                                 <div class="space-y-1 text-[11px] text-gray-500">
                                     <p class="flex items-center gap-2">
                                         <i class="fa-regular fa-user text-gray-400 w-3.5"></i>
-                                        PIC: <strong class="text-gray-700">{{ $ruangan->id_number ?? '-' }}</strong>
+                                        PIC: <strong class="text-gray-700">{{ $ruangan->id_number_pic ?? $ruangan->id_number ?? '-' }}</strong>
                                     </p>
                                     <p class="flex items-center gap-2">
                                         <i class="fa-solid fa-users text-gray-400 w-3.5"></i>

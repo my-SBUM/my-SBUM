@@ -20,7 +20,7 @@ class RuanganController extends Controller
             $userNameCol = in_array('nama', $userCols, true) ? 'nama' : 'name';
 
             $ruangans = DB::table('ruangans')
-                ->leftJoin('users as pic', 'ruangans.id_number', '=', "pic.{$userPk}")
+                ->leftJoin('users as pic', 'ruangans.id_number_pic', '=', "pic.{$userPk}")
                 ->select(
                     'ruangans.*',
                     "pic.{$userNameCol} as pic_nama"
