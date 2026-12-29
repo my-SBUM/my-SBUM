@@ -52,7 +52,7 @@ class KelolaPeralatanController extends Controller
             'jumlah' => 'required|integer|min:0',
             'status_alat' => 'required|in:tersedia,dipinjam,rusak,maintenance',
             'lokasi_penyimpanan' => 'required|string|max:255',
-            'id_number' => 'nullable|string|max:100',
+            'id_number_pic' => 'nullable|string|max:100',
             'deskripsi_alat' => 'nullable|string',
             'foto_alat' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
         ]);
@@ -71,8 +71,8 @@ class KelolaPeralatanController extends Controller
             $updateData['jumlah'] = $validated['jumlah'];
         }
 
-        if (in_array('id_number', $alatCols, true)) {
-            $updateData['id_number'] = $validated['id_number'] ?: null;
+        if (in_array('id_number_pic', $alatCols, true)) {
+            $updateData['id_number_pic'] = $validated['id_number_pic'] ?: null;
         }
 
         if (in_array('deskripsi_alat', $alatCols, true)) {

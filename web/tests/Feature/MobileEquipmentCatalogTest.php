@@ -29,7 +29,7 @@ class MobileEquipmentCatalogTest extends TestCase
             $table->unsignedInteger('jumlah_unit')->default(0);
             $table->string('lokasi_penyimpanan')->nullable();
             $table->string('status_alat');
-            $table->unsignedBigInteger('id_number')->nullable();
+            $table->unsignedBigInteger('id_number_pic')->nullable();
             $table->string('path_foto')->nullable();
         });
 
@@ -47,7 +47,7 @@ class MobileEquipmentCatalogTest extends TestCase
             'jumlah_unit' => 8,
             'lokasi_penyimpanan' => 'Gudang Audio',
             'status_alat' => 'tersedia',
-            'id_number' => 10001,
+            'id_number_pic' => 10001,
         ]);
     }
 

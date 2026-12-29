@@ -20,7 +20,7 @@ class PeralatanController extends Controller
             $userNameCol = in_array('nama', $userCols, true) ? 'nama' : 'name';
 
             $query = DB::table('alats')
-                ->leftJoin('users as pic', 'alats.id_number', '=', "pic.{$userPk}")
+                ->leftJoin('users as pic', 'alats.id_number_pic', '=', "pic.{$userPk}")
                 ->select(
                     'alats.*',
                     "pic.{$userNameCol} as pic_nama"

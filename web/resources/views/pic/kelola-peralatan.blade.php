@@ -261,7 +261,7 @@
                         $stokAlat = $alat->stok ?? $alat->jumlah ?? 0;
                         $jumlahAlat = $alat->jumlah ?? $stokAlat;
 
-                        $picObj = isset($pics) ? $pics->firstWhere('id_number', $alat->id_number) : null;
+                        $picObj = isset($pics) ? $pics->firstWhere('id_number', $alat->id_number_pic) : null;
                         $namaPic = $picObj
                             ? ($picObj->nama_pic ?? $picObj->nama ?? $picObj->name ?? '-')
                             : ($alat->pic->nama_pic ?? $alat->pic->nama ?? $alat->pic->name ?? '-');
@@ -274,7 +274,7 @@
                             'lokasi_penyimpanan' => $alat->lokasi_penyimpanan ?? '',
                             'stok' => $stokAlat,
                             'jumlah' => $jumlahAlat,
-                            'id_number' => (string) ($alat->id_number ?? ''),
+                            'id_number_pic' => (string) ($alat->id_number_pic ?? ''),
                             'status_alat' => $statusAlat,
                             'deskripsi_alat' => $alat->deskripsi_alat ?? ($alat->deskripsi ?? ''),
                             'foto_url' => $fotoDataUri,
@@ -533,15 +533,15 @@
                                 </div>
 
                                 <div>
-                                    <label for="edit_id_number"
+                                    <label for="edit_id_number_pic"
                                         class="block text-xs font-bold text-gray-700 mb-1.5">
                                         Nama PIC
                                     </label>
-                                    <select name="id_number" id="edit_id_number"
+                                    <select name="id_number_pic" id="edit_id_number_pic"
                                         class="w-full px-3.5 py-2.5 text-xs bg-[#F8FAFC] border border-gray-200 rounded-xl text-gray-800 focus:outline-none focus:border-[#006A4E] focus:bg-white transition">
                                         <option value="">-- Pilih Nama PIC --</option>
                                         @forelse($pics ?? [] as $pic)
-                                            <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'edit' ? old('id_number') : '') == $pic->id_number ? 'selected' : '' }}>
+                                            <option value="{{ $pic->id_number }}" {{ (old('form_mode') === 'edit' ? old('id_number_pic') : '') == $pic->id_number ? 'selected' : '' }}>
                                                 {{ $pic->nama_pic ?? $pic->nama ?? $pic->name ?? '-' }}
                                                 ({{ $pic->id_number }})
                                             </option>
@@ -596,7 +596,7 @@
             document.getElementById('edit_lokasi_penyimpanan').value = data.lokasi_penyimpanan ?? '';
             document.getElementById('edit_stok').value = data.stok ?? 0;
             document.getElementById('edit_jumlah').value = data.jumlah ?? data.stok ?? 0;
-            document.getElementById('edit_id_number').value = data.id_number ?? '';
+            document.getElementById('edit_id_number_pic').value = data.id_number_pic ?? '';
             document.getElementById('edit_status_alat').value = data.status_alat ?? 'tersedia';
             document.getElementById('edit_deskripsi_alat').value = data.deskripsi_alat ?? '';
 
@@ -686,7 +686,7 @@
                 lokasi_penyimpanan: @js(old('lokasi_penyimpanan')),
                 stok: @js(old('stok')),
                 jumlah: @js(old('jumlah')),
-                id_number: @js(old('id_number')),
+                id_number_pic: @js(old('id_number_pic')),
                 status_alat: @js(old('status_alat')),
                 deskripsi_alat: @js(old('deskripsi_alat')),
                 foto_url: ''

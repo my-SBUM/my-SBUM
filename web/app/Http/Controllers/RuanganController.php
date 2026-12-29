@@ -111,7 +111,7 @@ class RuanganController extends Controller
         ], JSON_UNESCAPED_UNICODE);
 
         DB::transaction(function () use ($request, $validated, $fotoBiner, $metaDeskripsi, $idGedung, $idNumber, $nomorLantai, $daftarFasilitas) {
-            // 5. Siapkan payload simpan (otomatis cocok dengan kolom id_number atau id_number)
+            // 5. Siapkan payload simpan (cocok dengan kolom id_number_pic pada tabel ruangans)
             $payload = [
                 'kode_ruangan' => strtoupper(trim($validated['kode_ruangan'])),
                 'name_ruangan' => $validated['name_ruangan'],
@@ -123,10 +123,9 @@ class RuanganController extends Controller
                 'nomor_lantai' => $nomorLantai,
             ];
 
-            if (Schema::hasColumn('ruangans', 'id_number')) {
-                $payload['id_number'] = $idNumber;
-            }
-            if (Schema::hasColumn('ruangans', 'id_number')) {
+            if (Schema::hasColumn('ruangans', 'id_number_pic')) {
+                $payload['id_number_pic'] = $idNumber;
+            } elseif (Schema::hasColumn('ruangans', 'id_number')) {
                 $payload['id_number'] = $idNumber;
             }
 
