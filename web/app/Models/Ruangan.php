@@ -21,6 +21,7 @@ class Ruangan extends Model
         'path_foto',
         'id_gedung',
         'id_number_pic',
+        'id_number',
         'nomor_lantai',
     ];
 
@@ -66,7 +67,7 @@ class Ruangan extends Model
     public function getPicNameAttribute()
     {
         $meta = $this->parseMeta();
-        return $meta['pic_name'] ?? ('PIC #' . $this->id_number_pic);
+        return $meta['pic_name'] ?? ('PIC #' . ($this->id_number_pic ?? $this->id_number));
     }
 
     /**
