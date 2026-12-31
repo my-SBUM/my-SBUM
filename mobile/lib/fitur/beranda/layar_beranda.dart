@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:my_sbum/data/layanan/konfigurasi_api.dart';
+import 'package:my_sbum/data/layanan/layanan_autentikasi.dart';
 import 'package:my_sbum/komponen/kerangka_aplikasi.dart';
 import 'package:my_sbum/komponen/navigasi_bawah_aplikasi.dart';
 import 'package:my_sbum/fitur/peralatan/layar_peralatan.dart';
@@ -42,13 +43,6 @@ class _HomeScreenState extends State<HomeScreen> {
   static const int _tabRuangan = 1;
   static const int _tabPeralatan = 2;
   static const int _tabRiwayat = 3;
-
-  String get _statsUrl {
-    // Chrome/Web lokal -> 127.0.0.1:8000 | Emulator Android -> 10.0.2.2:8000
-    // (Ganti 8000 ke 8080 jika menggunakan Docker, atau ke IP Wi-Fi jika pakai HP fisik)
-    final host = kIsWeb ? '127.0.0.1' : '10.0.2.2';
-    return 'http://$host:8000/api/dashboard/stats';
-  }
 
   @override
   void initState() {
@@ -100,15 +94,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadDashboardStats() async {
     try {
-      final uri = Uri.parse(_statsUrl);
-      final response = await http.get(
-        uri,
-        headers: {
-          'Accept': 'application/json',
-          // Jika pakai Sanctum token, tambahkan:
-          // 'Authorization': 'Bearer $token',
-        },
-      );
+      final uri = ApiConfiguration.endpoint('dashboard/stats');
+      String? token;
+      try {
+        token = await const AuthService().getSessionToken();
+      } catch (_) {}
+
+      final headers = <String, String>{'Accept': 'application/json'};
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+
+      final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;

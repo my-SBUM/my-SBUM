@@ -1,5 +1,7 @@
 // Penjelasan edukatif: Model data aplikasi; class di sini membawa nilai yang dipakai layar dan repository.
 
+import 'package:my_sbum/data/layanan/konfigurasi_api.dart';
+
 /// Keterangan kelas: UserProfile adalah class/widget utama yang menyediakan tanggung jawab sesuai file ini.
 class UserProfile {
   const UserProfile({
@@ -20,7 +22,7 @@ class UserProfile {
   final int passwordChangeCount;
   final int passwordChangeRemaining;
 
-  static const String _serverOrigin = 'http://127.0.0.1:8000';
+  static String get _serverOrigin => ApiConfiguration.endpoint('').origin;
 
   static String _normalizeAvatar(String? raw) {
     final value = (raw ?? '').trim();

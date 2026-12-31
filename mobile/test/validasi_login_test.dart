@@ -14,7 +14,7 @@ void main() {
     await tester.ensureVisible(masuk);
     await tester.tap(masuk);
     await tester.pumpAndSettle();
-    expect(find.text('Masukkan NIM/NIP atau email.'), findsOneWidget);
+    expect(find.text('Masukkan NIM/NIP.'), findsOneWidget);
     expect(find.text('Masukkan kata sandi.'), findsOneWidget);
     expect(tester.widget<TextField>(identitas).focusNode!.hasFocus, isTrue);
 
