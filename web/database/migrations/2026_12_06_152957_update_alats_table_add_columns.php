@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        if (!Schema::hasTable('alats')) {
+            return;
+        }
+
         Schema::table('alats', function (Blueprint $table) {
             if (!Schema::hasColumn('alats', 'stok')) {
                 $table->integer('stok')->default(1)->after('deskripsi_alat');
@@ -20,16 +24,29 @@ return new class extends Migration {
             }
         });
 
-        // Menyesuaikan enum status_alat agar mendukung 'tidak_tersedia' sesuai form
-        DB::statement("ALTER TABLE alats MODIFY COLUMN status_alat ENUM('tersedia', 'tidak_tersedia', 'maintenance') NOT NULL DEFAULT 'tersedia'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE alats MODIFY COLUMN status_alat ENUM('tersedia', 'tidak_tersedia', 'maintenance') NOT NULL DEFAULT 'tersedia'");
+        }
     }
 
     public function down(): void
     {
+        if (!Schema::hasTable('alats')) {
+            return;
+        }
+
         Schema::table('alats', function (Blueprint $table) {
-            $table->dropColumn(['stok', 'jumlah_unit', 'lokasi_penyimpanan']);
+            $columns = array_values(array_filter(
+                ['stok', 'jumlah_unit', 'lokasi_penyimpanan'],
+                static fn (string $col): bool => Schema::hasColumn('alats', $col),
+            ));
+            if ($columns !== []) {
+                $table->dropColumn($columns);
+            }
         });
 
-        DB::statement("ALTER TABLE alats MODIFY COLUMN status_alat ENUM('tersedia', 'maintenance') NOT NULL DEFAULT 'tersedia'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE alats MODIFY COLUMN status_alat ENUM('tersedia', 'maintenance') NOT NULL DEFAULT 'tersedia'");
+        }
     }
 };

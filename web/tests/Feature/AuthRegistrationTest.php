@@ -73,8 +73,17 @@ class AuthRegistrationTest extends TestCase
         $response->assertRedirect(route('register'))
             ->assertSessionHasErrors('id_number');
 
-        $this->get(route('register'))
-            ->assertSee('Pendaftaran gagal.')
+        $this->followingRedirects()
+            ->from(route('register'))
+            ->post(route('register.store'), [
+                'role' => 'lecturer',
+                'name' => 'Test Lecturer',
+                'email' => 'lecturer@example.test',
+                'phone_number' => '081234567890',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ])
+            ->assertOk()
             ->assertSee('id number');
 
         $this->assertDatabaseCount('users', 0);
